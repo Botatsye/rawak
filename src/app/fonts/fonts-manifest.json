@@ -1,0 +1,42 @@
+[
+  {
+    "file": "IBMPlexSansArabic-arabic-400.woff2",
+    "weight": 400,
+    "subset": "arabic"
+  },
+  {
+    "file": "IBMPlexSansArabic-latin-400.woff2",
+    "weight": 400,
+    "subset": "latin"
+  },
+  {
+    "file": "IBMPlexSansArabic-arabic-500.woff2",
+    "weight": 500,
+    "subset": "arabic"
+  },
+  {
+    "file": "IBMPlexSansArabic-latin-500.woff2",
+    "weight": 500,
+    "subset": "latin"
+  },
+  {
+    "file": "IBMPlexSansArabic-arabic-600.woff2",
+    "weight": 600,
+    "subset": "arabic"
+  },
+  {
+    "file": "IBMPlexSansArabic-latin-600.woff2",
+    "weight": 600,
+    "subset": "latin"
+  },
+  {
+    "file": "IBMPlexSansArabic-arabic-700.woff2",
+    "weight": 700,
+    "subset": "arabic"
+  },
+  {
+    "file": "IBMPlexSansArabic-latin-700.woff2",
+    "weight": 700,
+    "subset": "latin"
+  }
+]

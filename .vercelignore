@@ -1,0 +1,14 @@
+node_modules
+.next
+.env
+.env*.local
+sql/
+*.md
+!README.md
+*test*.mjs
+*inspect*.mjs
+*bridge*.mjs
+.git
+.vscode
+.DS_Store
+Thumbs.db

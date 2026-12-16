@@ -1,0 +1,34 @@
+# التبعيات
+node_modules/
+.pnp
+.pnp.js
+
+# مخرجات البناء
+.next/
+out/
+build/
+next-env.d.ts
+
+# متغيرات البيئة (لا تُرفع أبداً)
+.env
+.env.local
+.env.*.local
+
+# سجلات
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+server.log
+*.log
+
+# نظام التشغيل والمحررات
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# ملفات TypeScript
+*.tsbuildinfo
+
+.vercel

@@ -1,0 +1,492 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+ * رَواق — «فخامة تحريرية مطفأة» (Matte Editorial Luxury).
+ * بازلت بركاني وعقيق داكناً في الليل، وورق قطني وحبر فحمي في النهار.
+ * كل الألوان قنوات RGB (بلا فواصل) لتعمل معدّلات الشفافية تلقائياً،
+ * مع متغيرات rgba مستقلة للحدود والظلال.
+ */
+@layer base {
+  :root {
+    color-scheme: dark;
+
+    --font-arabic: 'IBM Plex Sans Arabic', 'Segoe UI', Tahoma, sans-serif;
+    --font-display: 'Amiri', 'Times New Roman', serif;
+
+    /* ===== السمة الليلية: البازلت البركاني والعقيق الداكن ===== */
+    --bg-canvas: 13 11 12;
+    --bg-surface-1: 22 19 20;
+    --bg-surface-2: 33 28 30;
+    --bg-surface-3: 43 37 39;
+    --bg-scrim: rgba(8, 6, 7, 0.78);
+
+    --border-default: rgba(225, 205, 200, 0.13);
+    --border-strong: rgba(212, 193, 169, 0.26);
+    --border-focus: #c45361;
+    --bevel-top: rgba(245, 240, 235, 0.06);
+
+    --text-primary: 245 240 235;
+    --text-secondary: 179 168 166;
+    --text-muted: 140 129 127;
+    --ink-faint: 133 123 121;
+    --text-on-accent: 250 246 242;
+    --text-on-champagne: 22 19 20;
+
+    --accent-primary: 158 51 64;
+    --accent-primary-hover: 178 60 75;
+    --accent-primary-active: 135 41 53;
+    --accent-secondary: 212 193 169;
+
+    --semantic-success: 99 140 116;
+    --semantic-warning: 196 147 84;
+    --semantic-danger: 205 82 91;
+
+    /* لون أدوات النطاق (accent-color) في لوحة محرّر الستوري */
+    --accent: var(--accent-primary);
+
+    --ease-quiet: cubic-bezier(0.22, 0.61, 0.36, 1);
+  }
+
+  html.light {
+    color-scheme: light;
+
+    /* ===== السمة النهارية: الورق القطني والحبر الفحمي ===== */
+    --bg-canvas: 244 239 230;
+    --bg-surface-1: 250 247 240;
+    --bg-surface-2: 239 232 218;
+    --bg-surface-3: 229 220 203;
+    --bg-scrim: rgba(26, 24, 22, 0.52);
+
+    --border-default: rgba(26, 24, 22, 0.13);
+    --border-strong: rgba(140, 39, 52, 0.28);
+    --border-focus: #8c2734;
+    --bevel-top: rgba(255, 255, 255, 0.7);
+
+    --text-primary: 26 24 22;
+    --text-secondary: 87 81 73;
+    --text-muted: 110 103 94;
+    --ink-faint: 110 103 94;
+    --text-on-accent: 250 246 242;
+    --text-on-champagne: 26 24 22;
+
+    --accent-primary: 140 39 52;
+    --accent-primary-hover: 117 30 42;
+    --accent-primary-active: 97 24 34;
+    --accent-secondary: 143 112 69;
+
+    --semantic-success: 59 107 82;
+    --semantic-warning: 154 107 47;
+    --semantic-danger: 168 46 58;
+
+    --accent: var(--accent-primary);
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+    scroll-behavior: smooth;
+    background-color: rgb(var(--bg-canvas));
+  }
+
+  body {
+    @apply bg-canvas text-ink font-arabic antialiased;
+    text-rendering: optimizeLegibility;
+    font-feature-settings: 'kern' 1;
+    letter-spacing: 0;
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-display {
+    font-feature-settings: 'kern' 1;
+    letter-spacing: 0;
+  }
+
+  /* الأرقام والعدّادات لا تهتز أثناء التغيّر */
+  .tabular-nums,
+  time,
+  output,
+  .counter {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* الأرقام والمصطلحات اللاتينية داخل نص عربي */
+  .ltr-num {
+    direction: ltr;
+    unicode-bidi: isolate;
+    display: inline-block;
+  }
+
+  ::selection {
+    background: rgba(158, 51, 64, 0.3);
+    color: rgb(var(--text-primary));
+  }
+
+  html.light ::selection {
+    background: rgba(140, 39, 52, 0.18);
+    color: #1a1816;
+  }
+
+  /* شريط تمرير رفيع بلون الحدود القوية */
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--border-strong);
+    border-radius: 999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgb(var(--text-muted) / 0.55);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--border-focus);
+    outline-offset: 2px;
+    border-radius: 3px;
+  }
+
+  input,
+  textarea,
+  select,
+  button {
+    font: inherit;
+  }
+
+  textarea {
+    resize: none;
+  }
+}
+
+@layer components {
+  .shell {
+    @apply mx-auto w-full max-w-shell px-0;
+  }
+
+  /* سطح مرفوع بجسم مادي: حافة علوية مضيئة وظل داكن هادئ */
+  .surface-lift {
+    @apply border border-line bg-surface-raised;
+    border-top-color: var(--border-strong);
+    box-shadow:
+      inset 0 1px 0 var(--bevel-top),
+      0 24px 60px -32px rgba(5, 4, 4, 0.85);
+  }
+
+  html.light .surface-lift {
+    box-shadow:
+      inset 0 1px 0 var(--bevel-top),
+      0 1px 2px rgba(26, 24, 22, 0.05),
+      0 18px 40px -26px rgba(26, 24, 22, 0.28);
+  }
+
+  .field {
+    @apply w-full rounded-editorial border border-line bg-surface px-3.5 py-2.5 text-[15px] leading-relaxed text-ink
+      placeholder:text-ink-faint transition duration-180 focus:outline-none
+      disabled:cursor-not-allowed disabled:opacity-60;
+  }
+  .field:focus {
+    border-color: var(--border-strong);
+    box-shadow: 0 0 0 1px rgb(var(--accent-primary) / 0.25);
+  }
+
+  .btn {
+    @apply relative inline-flex min-h-10 items-center justify-center gap-2 overflow-hidden rounded-editorial px-4 py-2
+      text-sm font-medium transition duration-180 ease-spring active:scale-[0.97] disabled:cursor-not-allowed
+      disabled:opacity-50 disabled:active:scale-100;
+  }
+
+  /* الزر الأساسي: عقيق مصمت بلا تدرّج، بحافة داخلية وظل فيزيائي */
+  .btn-primary {
+    @apply btn border border-transparent;
+    color: rgb(var(--text-on-accent));
+    background-color: rgb(var(--accent-primary));
+    font-weight: 600;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.14),
+      0 2px 6px rgba(0, 0, 0, 0.28);
+  }
+  .btn-primary:hover {
+    background-color: rgb(var(--accent-primary-hover));
+  }
+  .btn-primary:active {
+    background-color: rgb(var(--accent-primary-active));
+  }
+
+  html.light .btn-primary {
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.18),
+      0 2px 6px rgba(140, 39, 52, 0.18);
+  }
+
+  .btn-ghost {
+    @apply btn border border-line text-ink-soft hover:border-line-strong hover:bg-surface hover:text-ink;
+  }
+  .btn-subtle {
+    @apply btn text-ink-muted hover:bg-surface hover:text-ink;
+  }
+  .btn-danger {
+    @apply btn border border-crimson/40 text-crimson hover:bg-crimson/10;
+  }
+
+  .meta {
+    @apply text-[13px] text-ink-muted;
+  }
+
+  /* عنوان تحريري بخط الأميري */
+  .display-title {
+    @apply font-display text-ink;
+    letter-spacing: 0;
+  }
+
+  .prose-rawak {
+    @apply whitespace-pre-wrap break-words text-post text-ink;
+  }
+  .prose-rawak a {
+    color: rgb(var(--accent-secondary));
+    text-decoration: underline;
+    text-decoration-color: rgb(var(--accent-secondary) / 0.4);
+    text-underline-offset: 4px;
+  }
+  .prose-rawak a:hover {
+    text-decoration-color: rgb(var(--accent-secondary));
+  }
+  html.light .prose-rawak a {
+    color: rgb(var(--accent-primary));
+    text-decoration-color: rgb(var(--accent-primary) / 0.4);
+  }
+  html.light .prose-rawak a:hover {
+    text-decoration-color: rgb(var(--accent-primary));
+  }
+  .prose-rawak .mention {
+    @apply hover:underline;
+    color: rgb(var(--accent-secondary));
+  }
+  html.light .prose-rawak .mention {
+    color: rgb(var(--accent-primary));
+  }
+  .prose-rawak .hashtag {
+    @apply font-medium hover:underline;
+    color: rgb(var(--accent-secondary));
+  }
+  html.light .prose-rawak .hashtag {
+    color: rgb(var(--accent-primary));
+  }
+
+  /*
+   * شارة التوثيق الموحّدة — لا تُقصّ أبداً لأنها خارج حاوية الصورة.
+   * ليلاً: شامبانيا مطفأة بعلامة بازلتية. نهاراً: عقيق حبري بعلامة عاجية.
+   */
+  .verified-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    border-radius: 999px;
+    color: rgb(var(--text-on-champagne));
+    background-color: rgb(var(--accent-secondary));
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.25),
+      0 1px 3px rgba(0, 0, 0, 0.35);
+    vertical-align: middle;
+  }
+
+  html.light .verified-badge {
+    color: rgb(var(--text-on-accent));
+    background-color: rgb(var(--accent-primary));
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.16),
+      0 1px 3px rgba(140, 39, 52, 0.3);
+  }
+}
+
+@layer utilities {
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  /* انعكاس الأيقونات الاتجاهية في السياق العربي */
+  .flip-rtl {
+    transform: scaleX(-1);
+  }
+
+  .ease-quiet {
+    transition-timing-function: var(--ease-quiet);
+  }
+
+  /* طبقة ملمس ورقي/حجري فائقة الخفّة */
+  .parchment {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)' opacity='0.5'/%3E%3C/svg%3E");
+    background-repeat: repeat;
+    opacity: 0.022;
+  }
+  html.light .parchment {
+    opacity: 0.03;
+  }
+
+  /* هالة علوية هادئة: عقيق ليلاً، برونز نهاراً */
+  .dawn-glow {
+    background-image: radial-gradient(
+      ellipse at top,
+      rgba(158, 51, 64, 0.08),
+      transparent 60%
+    );
+  }
+  html.light .dawn-glow {
+    background-image: radial-gradient(
+      ellipse at top,
+      rgba(143, 112, 69, 0.07),
+      transparent 60%
+    );
+  }
+
+  /* لمعان التحميل: موجة دافئة من اليمين إلى اليسار */
+  .shimmer-sweep {
+    position: relative;
+    overflow: hidden;
+  }
+  .shimmer-sweep::after {
+    content: '';
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    width: 62%;
+    background: linear-gradient(
+      100deg,
+      rgb(var(--bg-surface-2) / 0) 0%,
+      rgb(var(--bg-surface-2) / 0.9) 45%,
+      rgb(var(--bg-surface-3) / 0.9) 62%,
+      rgb(var(--bg-surface-2) / 0) 100%
+    );
+    transform: translateX(120%);
+    animation: shimmer 1.7s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+    pointer-events: none;
+  }
+
+  /* بقعة ضوء الفانوس: الشامبانيا ليلاً والعقيق نهاراً، عبر متغيرات محلية */
+  .lantern {
+    position: relative;
+    isolation: isolate;
+  }
+  .lantern::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 320ms ease-out;
+    background: radial-gradient(
+      240px circle at var(--mx, 50%) var(--my, 0%),
+      rgba(212, 193, 169, 0.06) 0%,
+      rgba(212, 193, 169, 0.03) 45%,
+      rgba(212, 193, 169, 0) 75%
+    );
+  }
+  html.light .lantern::before {
+    background: radial-gradient(
+      240px circle at var(--mx, 50%) var(--my, 0%),
+      rgba(140, 39, 52, 0.04) 0%,
+      rgba(140, 39, 52, 0) 70%
+    );
+  }
+  @media (hover: hover) {
+    .lantern:hover::before {
+      opacity: 1;
+    }
+  }
+
+  /* بريق يمر على زر عند التمرير */
+  .sheen {
+    position: relative;
+    overflow: hidden;
+  }
+  .sheen::after {
+    content: '';
+    position: absolute;
+    inset-block: -40%;
+    inset-inline-start: 0;
+    width: 45%;
+    background: linear-gradient(
+      90deg,
+      rgba(250, 246, 242, 0) 0%,
+      rgba(250, 246, 242, 0.14) 50%,
+      rgba(250, 246, 242, 0) 100%
+    );
+    transform: translateX(140%) skewX(-18deg);
+    opacity: 0;
+    pointer-events: none;
+  }
+  @media (hover: hover) {
+    .sheen:hover::after {
+      animation: sheen-sweep 640ms cubic-bezier(0.22, 0.61, 0.36, 1);
+    }
+  }
+
+  /* دخول متتابع لبطاقات الخلاصة */
+  .stagger-in {
+    animation: slide-up 340ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+    animation-delay: calc(var(--stagger, 0) * 35ms);
+  }
+
+  /* حلقة الستوري: عقيق ← شامبانيا ليلاً، وعقيق ← برونز نهاراً */
+  .story-ring-unseen {
+    background-image: conic-gradient(
+      from 210deg,
+      #9e3340 0deg,
+      #d4c1a9 140deg,
+      #b23c4b 240deg,
+      #9e3340 360deg
+    );
+  }
+
+  html.light .story-ring-unseen {
+    background-image: conic-gradient(
+      from 210deg,
+      #8c2734 0deg,
+      #b59461 140deg,
+      #8c2734 240deg,
+      #8c2734 360deg
+    );
+  }
+
+  .story-ring-seen {
+    background-color: var(--border-strong);
+  }
+}
+
+/* زر تبديل السمة: يعتمد على صنف html فقط، فلا وميض ولا اختلاف hydration */
+.theme-icon-light {
+  display: none;
+}
+html.light .theme-icon-light {
+  display: block;
+}
+html.light .theme-icon-dark {
+  display: none;
+}
+
+/* احترام تفضيل تقليل الحركة */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+  .stagger-in {
+    animation-delay: 0ms !important;
+  }
+}
