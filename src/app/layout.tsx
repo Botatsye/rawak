@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from 'next'
 import { headers } from 'next/headers'
 import { Amiri } from 'next/font/google'
 import localFont from 'next/font/local'
-
+import { Analytics } from "@vercel/analytics/next";
 import { ComposeProvider } from '@/components/layout/ComposeProvider'
 import { SessionProvider } from '@/components/layout/SessionProvider'
 import { PwaRegistrar } from '@/components/pwa/PwaRegistrar'
@@ -163,6 +163,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             </SessionProvider>
           </ToastProvider>
         </div>
+<Analytics />
       </body>
     </html>
   )
