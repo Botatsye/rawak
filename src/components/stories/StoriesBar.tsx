@@ -1,11 +1,11 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import dynamic from 'next/dynamic'
 import { Plus } from 'lucide-react'
 
 import { Avatar } from '@/components/ui/Avatar'
 import { StoryEditorModal } from '@/components/stories/StoryEditorModal'
-import { StoryViewerModal } from '@/components/stories/StoryViewerModal'
 import type { StoryAuthor, StoryGroup, StoryItem } from '@/lib/data/stories'
 import { publicMediaUrl } from '@/lib/storage'
 import { cn } from '@/lib/utils'
@@ -15,6 +15,11 @@ interface StoriesBarProps {
   initialGroups: StoryGroup[]
   unavailable: boolean
 }
+
+const StoryViewerModal = dynamic(
+  () => import('@/components/stories/StoryViewerModal').then((module) => module.StoryViewerModal),
+  { ssr: false },
+)
 
 /**
  * شريط القصص أعلى الخلاصة فقط.
@@ -183,15 +188,17 @@ export function StoriesBar({ currentUser, initialGroups, unavailable }: StoriesB
         onPublished={handlePublished}
       />
 
-      <StoryViewerModal
-        open={viewerOpen}
-        groups={groups}
-        initialGroupIndex={startIndex}
-        viewerId={currentUser?.id ?? null}
-        onClose={() => setViewerOpen(false)}
-        onSeen={markSeen}
-        onDeleted={handleDeleted}
-      />
+      {viewerOpen ? (
+        <StoryViewerModal
+          open
+          groups={groups}
+          initialGroupIndex={startIndex}
+          viewerId={currentUser?.id ?? null}
+          onClose={() => setViewerOpen(false)}
+          onSeen={markSeen}
+          onDeleted={handleDeleted}
+        />
+      ) : null}
     </>
   )
 }

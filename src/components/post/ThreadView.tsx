@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import dynamic from 'next/dynamic'
 import { useRouter } from 'next/navigation'
 
 import { PostActions } from '@/components/post/PostActions'
@@ -10,7 +11,6 @@ import { RichText } from '@/components/post/RichText'
 import { MediaGallery } from '@/components/post/MediaGallery'
 import { PollCard } from '@/components/post/PollCard'
 import { QuotedPostCard } from '@/components/post/QuotedPostCard'
-import { ReplyModal } from '@/components/post/ReplyModal'
 import { PostOverflowMenu } from '@/components/post/PostOverflowMenu'
 import { Avatar } from '@/components/ui/Avatar'
 import { EmptyState } from '@/components/ui/EmptyState'
@@ -32,6 +32,11 @@ interface ThreadViewProps {
   /** بقية أجزاء السلسلة إن كانت هذه التدوينة جزأها الأول */
   threadParts?: PostWithAuthor[]
 }
+
+const ReplyModal = dynamic(
+  () => import('@/components/post/ReplyModal').then((module) => module.ReplyModal),
+  { ssr: false },
+)
 
 /** صفحة الخيط: سلسلة الأسلاف، التدوينة البطلة، الردود */
 export function ThreadView({
@@ -131,7 +136,7 @@ export function ThreadView({
             {post.poll ? <PollCard poll={post.poll} /> : null}
 
             {images.length > 0 ? (
-              <MediaGallery images={images} className="mt-3" alt="وسائط التدوينة" />
+              <MediaGallery images={images} className="mt-3" alt="وسائط التدوينة" priority />
             ) : null}
 
             <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-line pt-3">
@@ -227,7 +232,9 @@ export function ThreadView({
         </div>
       )}
 
-      <ReplyModal open={replyOpen} onClose={() => setReplyOpen(false)} post={post} />
+      {replyOpen ? (
+        <ReplyModal open onClose={() => setReplyOpen(false)} post={post} />
+      ) : null}
     </div>
   )
 }

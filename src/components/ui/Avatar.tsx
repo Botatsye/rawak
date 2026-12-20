@@ -16,13 +16,15 @@ interface AvatarProps {
   name: string
   size?: number
   className?: string
+  /** أولوية تحميل عالية للصور الظاهرة فوق الطية */
+  priority?: boolean
 }
 
 /**
  * صورة رمزية دائرية مع بديل نصي (الأحرف الأولى) عند غياب الصورة.
  * لا تحمل أي شارة توثيق: البادج يعيش بجانب الاسم، فلا يُقصّ بسبب overflow-hidden.
  */
-export function Avatar({ src, name, size = 44, className }: AvatarProps) {
+export function Avatar({ src, name, size = 44, className, priority = false }: AvatarProps) {
   const [failed, setFailed] = useState(false)
   const showImage = Boolean(src) && !failed
   const dimension = { width: size, height: size }
@@ -42,6 +44,8 @@ export function Avatar({ src, name, size = 44, className }: AvatarProps) {
             alt={name}
             width={size}
             height={size}
+            priority={priority}
+            fetchPriority={priority ? 'high' : undefined}
             className="h-full w-full object-cover"
             onError={() => setFailed(true)}
           />
@@ -52,6 +56,9 @@ export function Avatar({ src, name, size = 44, className }: AvatarProps) {
             alt={name}
             width={size}
             height={size}
+            loading={priority ? 'eager' : 'lazy'}
+            decoding="async"
+            fetchPriority={priority ? 'high' : undefined}
             className="h-full w-full object-cover"
             onError={() => setFailed(true)}
           />

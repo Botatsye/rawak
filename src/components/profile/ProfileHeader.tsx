@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState, useTransition } from 'react'
+import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Copy, MessageSquare, MoreHorizontal, Pencil, Settings, ShieldAlert, UserCheck, Volume2, VolumeX } from 'lucide-react'
@@ -14,7 +15,6 @@ import { useToast } from '@/components/ui/Toast'
 import { useSession } from '@/components/layout/SessionProvider'
 import { blockUserAction } from '@/lib/actions/moderation'
 import { muteUserAction, unmuteUserAction } from '@/lib/actions/relations'
-import { ReportModal } from '@/components/post/ReportModal'
 import { startConversationAction } from '@/lib/actions/messages'
 import { toggleFollowAction } from '@/lib/actions/interactions'
 import { publicMediaUrl } from '@/lib/storage'
@@ -47,6 +47,11 @@ interface ProfileHeaderProps {
   /** يُستدعى عند اختيار «تعديل الملف الشخصي» */
   onEdit?: () => void
 }
+
+const ReportModal = dynamic(
+  () => import('@/components/post/ReportModal').then((module) => module.ReportModal),
+  { ssr: false },
+)
 
 export function ProfileHeader({
   profile,
@@ -193,7 +198,13 @@ export function ProfileHeader({
       <div className="relative h-36 w-full overflow-hidden border-b border-line bg-surface sm:h-44">
         {cover ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={cover} alt="غلاف الملف الشخصي" className="h-full w-full object-cover" />
+          <img
+            src={cover}
+            alt="غلاف الملف الشخصي"
+            loading="eager"
+            decoding="async"
+            className="h-full w-full object-cover"
+          />
         ) : (
           <div aria-hidden="true" className="relative h-full w-full">
             <div
@@ -233,6 +244,7 @@ export function ProfileHeader({
               src={publicMediaUrl(profile.avatar_path, 'avatars')}
               name={profile.full_name}
               size={84}
+              priority
               className="border-0"
             />
           </span>
@@ -418,7 +430,9 @@ export function ProfileHeader({
         </div>
       </div>
 
-      <ReportModal open={reportOpen} onClose={() => setReportOpen(false)} userId={profile.id} />
+      {reportOpen ? (
+        <ReportModal open onClose={() => setReportOpen(false)} userId={profile.id} />
+      ) : null}
 
       <ConfirmDialog
         open={blockOpen}

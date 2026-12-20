@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import dynamic from 'next/dynamic'
 import { useRouter } from 'next/navigation'
 import {
   ImageDown,
@@ -18,9 +19,6 @@ import {
 
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { GuestPrompt } from '@/components/ui/GuestPrompt'
-import { EditPostModal } from '@/components/post/EditPostModal'
-import { ReportModal } from '@/components/post/ReportModal'
-import { ShareCardModal } from '@/components/post/ShareCardModal'
 import { useToast } from '@/components/ui/Toast'
 import { useSession } from '@/components/layout/SessionProvider'
 import { deletePostAction, setPostCommentsDisabledAction, togglePinPostAction } from '@/lib/actions/posts'
@@ -36,6 +34,19 @@ interface PostOverflowMenuProps {
   pinned?: boolean
   onDeleted?: () => void
 }
+
+const ReportModal = dynamic(
+  () => import('@/components/post/ReportModal').then((module) => module.ReportModal),
+  { ssr: false },
+)
+const EditPostModal = dynamic(
+  () => import('@/components/post/EditPostModal').then((module) => module.EditPostModal),
+  { ssr: false },
+)
+const ShareCardModal = dynamic(
+  () => import('@/components/post/ShareCardModal').then((module) => module.ShareCardModal),
+  { ssr: false },
+)
 
 /** قائمة الخيارات الإضافية للتدوينة (⋯) */
 export function PostOverflowMenu({ post, pinned = false, onDeleted }: PostOverflowMenuProps) {
@@ -350,7 +361,9 @@ export function PostOverflowMenu({ post, pinned = false, onDeleted }: PostOverfl
         </div>
       ) : null}
 
-      <ReportModal open={reportOpen} onClose={() => setReportOpen(false)} postId={postId} />
+      {reportOpen ? (
+        <ReportModal open onClose={() => setReportOpen(false)} postId={postId} />
+      ) : null}
 
       <GuestPrompt
         open={guestPrompt}
@@ -380,15 +393,19 @@ export function PostOverflowMenu({ post, pinned = false, onDeleted }: PostOverfl
         onCancel={() => setBlockOpen(false)}
       />
 
-      <EditPostModal
-        open={editOpen}
-        onClose={() => setEditOpen(false)}
-        postId={postId}
-        initialBody={body}
-        onSaved={() => router.refresh()}
-      />
+      {editOpen ? (
+        <EditPostModal
+          open
+          onClose={() => setEditOpen(false)}
+          postId={postId}
+          initialBody={body}
+          onSaved={() => router.refresh()}
+        />
+      ) : null}
 
-      <ShareCardModal open={shareOpen} onClose={() => setShareOpen(false)} post={post} />
+      {shareOpen ? (
+        <ShareCardModal open onClose={() => setShareOpen(false)} post={post} />
+      ) : null}
     </div>
   )
 }

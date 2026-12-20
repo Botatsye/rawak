@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import { Pin } from 'lucide-react'
 
@@ -10,7 +11,6 @@ import { PollCard } from '@/components/post/PollCard'
 import { PostActions } from '@/components/post/PostActions'
 import { PostOverflowMenu } from '@/components/post/PostOverflowMenu'
 import { QuotedPostCard } from '@/components/post/QuotedPostCard'
-import { ReplyModal } from '@/components/post/ReplyModal'
 import { RichText } from '@/components/post/RichText'
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge'
 import { GenderBadge } from '@/components/ui/GenderBadge'
@@ -36,6 +36,11 @@ interface PostCardProps {
 }
 
 /** بطاقة التدوينة — البنية التحريرية الموحّدة في كل المنصات */
+const ReplyModal = dynamic(
+  () => import('@/components/post/ReplyModal').then((module) => module.ReplyModal),
+  { ssr: false },
+)
+
 export function PostCard({
   post,
   viewerId = null,
@@ -202,12 +207,14 @@ export function PostCard({
         </div>
       </div>
 
-      <ReplyModal
-        open={replyOpen}
-        onClose={() => setReplyOpen(false)}
-        post={post}
-        commentsDisabled={commentsDisabled}
-      />
+      {replyOpen ? (
+        <ReplyModal
+          open
+          onClose={() => setReplyOpen(false)}
+          post={post}
+          commentsDisabled={commentsDisabled}
+        />
+      ) : null}
     </article>
   )
 }

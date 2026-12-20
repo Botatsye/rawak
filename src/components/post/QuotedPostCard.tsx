@@ -99,6 +99,7 @@ export function QuotedPostCard({ quoted, missing = false, preview = false }: Quo
               alt="صورة التدوينة المقتبَسة"
               className="h-24 w-full object-cover"
               loading="lazy"
+              decoding="async"
             />
           </span>
         ) : null}

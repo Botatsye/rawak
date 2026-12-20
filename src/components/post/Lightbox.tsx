@@ -120,6 +120,8 @@ export function Lightbox({ images, initialIndex, open, onClose, alt = 'صورة 
           key={`${index}-${direction}`}
           src={images[index]}
           alt={alt}
+          loading="eager"
+          decoding="async"
           className={cn(
             'max-h-full max-w-full object-contain motion-reduce:animate-none',
             direction === 1 ? 'animate-enter-left' : 'animate-enter-right',

@@ -11,7 +11,11 @@ import {
   followsViewer,
   isFollowing,
 } from '@/lib/data/posts'
+import { SITE_URL } from '@/lib/site'
 import { createClient, getCurrentUser } from '@/lib/supabase/server'
+import { truncate } from '@/lib/utils'
+
+const NOINDEX = { index: false, follow: false } as const
 
 export const dynamic = 'force-dynamic'
 
@@ -21,27 +25,47 @@ export async function generateMetadata({
   params: Promise<{ username: string }>
 }): Promise<Metadata> {
   const { username } = await params
-  const profile = await fetchProfileByUsername(username)
 
-  if (!profile) {
-    return { title: 'الحساب غير موجود' }
-  }
+  try {
+    const profile = await fetchProfileByUsername(username)
+    if (!profile) {
+      return { title: 'الحساب غير موجود', robots: NOINDEX }
+    }
 
-  const description = profile.bio || `حساب ${profile.full_name} على رَواق.`
+    const supabase = await createClient()
+    const { data: suspended } = await supabase.rpc('is_user_suspended', {
+      p_user: profile.id,
+    })
+    if (suspended) {
+      return { title: 'الحساب غير متاح', robots: NOINDEX }
+    }
 
-  return {
-    title: `${profile.full_name} (@${profile.username})`,
-    description,
-    openGraph: {
-      title: `${profile.full_name} (@${profile.username})`,
+    const title = `${profile.full_name} (@${profile.username}) | رَواق`
+    const cleanBio = profile.bio.replace(/\s+/g, ' ').trim()
+    const description =
+      truncate(cleanBio, 150) || `تصفّح تدوينات ${profile.full_name} على منصة رَواق.`
+    const url = `${SITE_URL}/profile/${encodeURIComponent(profile.username)}`
+
+    return {
+      title: { absolute: title },
       description,
-      type: 'profile',
-    },
-    twitter: {
-      card: 'summary_large_image',
-      title: `${profile.full_name} (@${profile.username})`,
-      description,
-    },
+      alternates: { canonical: url },
+      openGraph: {
+        type: 'profile',
+        title,
+        description,
+        url,
+        siteName: 'رَواق',
+        locale: 'ar_AR',
+      },
+      twitter: {
+        card: 'summary_large_image',
+        title,
+        description,
+      },
+    }
+  } catch {
+    return { title: 'الحساب غير موجود', robots: NOINDEX }
   }
 }
 

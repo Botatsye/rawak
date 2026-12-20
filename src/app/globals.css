@@ -280,29 +280,21 @@
   }
 
   /*
-   * شارة التوثيق الموحّدة — لا تُقصّ أبداً لأنها خارج حاوية الصورة.
-   * ليلاً: شامبانيا مطفأة بعلامة بازلتية. نهاراً: عقيق حبري بعلامة عاجية.
+   * شارة التوثيق الموحّدة — ختم مُسنّن بلون العقيق وعلامة صح عاجية، في الوضعين.
+   * لا تُقصّ أبداً لأنها خارج حاوية الصورة.
    */
   .verified-badge {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    border-radius: 999px;
-    color: rgb(var(--text-on-champagne));
-    background-color: rgb(var(--accent-secondary));
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.25),
-      0 1px 3px rgba(0, 0, 0, 0.35);
+    line-height: 0;
     vertical-align: middle;
+    filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.35));
+  }
+
+  .verified-badge-seal {
+    fill: rgb(var(--accent-primary));
   }
 
   html.light .verified-badge {
-    color: rgb(var(--text-on-accent));
-    background-color: rgb(var(--accent-primary));
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.16),
-      0 1px 3px rgba(140, 39, 52, 0.3);
+    filter: drop-shadow(0 1px 1.5px rgba(140, 39, 52, 0.28));
   }
 }
 
