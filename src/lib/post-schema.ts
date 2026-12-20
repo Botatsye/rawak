@@ -24,6 +24,8 @@ export interface CreatePostInput {
   repostOfId?: string | null
   quotedPostId?: string | null
   poll?: CreatePollInput | null
+  /** إغلاق التعليقات على التدوينة قبل نشرها */
+  commentsDisabled?: boolean
 }
 
 export interface CreateThreadInput {

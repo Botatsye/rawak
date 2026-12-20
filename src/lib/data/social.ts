@@ -174,7 +174,7 @@ export async function fetchBlockedUsers(): Promise<Profile[]> {
   if (!user) return []
 
   const { data: rows } = await supabase
-    .from('blocks')
+    .from('user_blocks')
     .select('blocked_id')
     .eq('blocker_id', user.id)
     .order('created_at', { ascending: false })
@@ -182,6 +182,20 @@ export async function fetchBlockedUsers(): Promise<Profile[]> {
   const ids = (rows ?? []).map((row) => row.blocked_id)
   if (ids.length === 0) return []
 
+  const { data: profiles } = await supabase.from('profiles').select(PROFILE_FIELDS).in('id', ids)
+  const map = new Map((profiles ?? []).map((profile) => [profile.id, profile]))
+  return ids.map((id) => map.get(id)).filter(Boolean) as Profile[]
+}
+
+/** الحسابات المكتومة (خاصة بالكاتم فقط). */
+export async function fetchMutedUsers(): Promise<Profile[]> {
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return []
+  const { data: rows } = await supabase
+    .from('user_mutes').select('muted_id').eq('muter_id', user.id).order('created_at', { ascending: false })
+  const ids = (rows ?? []).map((row) => row.muted_id)
+  if (ids.length === 0) return []
   const { data: profiles } = await supabase.from('profiles').select(PROFILE_FIELDS).in('id', ids)
   const map = new Map((profiles ?? []).map((profile) => [profile.id, profile]))
   return ids.map((id) => map.get(id)).filter(Boolean) as Profile[]

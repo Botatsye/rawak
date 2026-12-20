@@ -35,6 +35,7 @@
     --text-on-champagne: 22 19 20;
 
     --accent-primary: 158 51 64;
+    --accent-text: 231 164 172;
     --accent-primary-hover: 178 60 75;
     --accent-primary-active: 135 41 53;
     --accent-secondary: 212 193 169;
@@ -72,6 +73,7 @@
     --text-on-champagne: 26 24 22;
 
     --accent-primary: 140 39 52;
+    --accent-text: 140 39 52;
     --accent-primary-hover: 117 30 42;
     --accent-primary-active: 97 24 34;
     --accent-secondary: 143 112 69;

@@ -6,6 +6,8 @@ import {
   Check,
   ImagePlus,
   ListOrdered,
+  MessageCircle,
+  MessageCircleOff,
   Loader2,
   Plus,
   Send,
@@ -13,6 +15,7 @@ import {
 } from 'lucide-react'
 
 import { QuotedPostCard } from '@/components/post/QuotedPostCard'
+import { FeatureHint } from '@/components/ui/FeatureHints'
 import { MentionHashtagMenu } from '@/components/post/MentionHashtagMenu'
 import { useToast } from '@/components/ui/Toast'
 import { createPostAction, createThreadAction } from '@/lib/actions/posts'
@@ -132,6 +135,7 @@ export function PostComposer({
   const [pollDuration, setPollDuration] = useState<PollDuration>(24)
   const [pending, setPending] = useState(false)
   const [published, setPublished] = useState(false)
+  const [commentsDisabled, setCommentsDisabled] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [focused, setFocused] = useState(false)
   const [shake, setShake] = useState(0)
@@ -318,6 +322,7 @@ export function PostComposer({
                   durationHours: pollDuration,
                 }
               : null,
+            commentsDisabled,
           })
 
       if (!result.ok) {
@@ -330,6 +335,7 @@ export function PostComposer({
       setPublished(true)
       setBody('')
       setImages([])
+      setCommentsDisabled(false)
       resetExtras()
       toast(result.message ?? 'تم النشر.', 'success')
       onSuccess?.(result.data.postId)
@@ -361,7 +367,10 @@ export function PostComposer({
     <div className={cn('flex flex-col', compact && 'gap-1')}>
       {replyToUsername ? (
         <p className="mb-2 text-[13px] text-ink-muted">
-          رداً على <span className="font-medium text-accent">@{replyToUsername}</span>
+          رداً على{' '}
+          <span className="font-medium text-accent-text">
+            <bdi dir="ltr">@{replyToUsername}</bdi>
+          </span>
         </p>
       ) : null}
 
@@ -442,7 +451,7 @@ export function PostComposer({
                 </button>
                 {image.status === 'uploading' ? (
                   <span className="absolute inset-0 flex items-center justify-center bg-canvas/70">
-                    <Loader2 className="h-5 w-5 animate-spin text-accent" strokeWidth={1.75} />
+                    <Loader2 className="h-5 w-5 animate-spin text-accent-text" strokeWidth={1.75} />
                   </span>
                 ) : null}
                 {image.status === 'error' ? (
@@ -620,7 +629,7 @@ export function PostComposer({
             onClick={() => (threaded ? setParts([]) : addPart())}
             disabled={pending || !threadAllowed}
             aria-pressed={threaded}
-            className={cn('btn-subtle min-h-9 px-2 py-1.5', threaded && 'text-accent')}
+            className={cn('btn-subtle min-h-9 px-2 py-1.5', threaded && 'text-accent-text')}
             aria-label={threaded ? 'إلغاء السلسلة' : 'تحويل إلى سلسلة'}
           >
             <ListOrdered className="h-4 w-4" strokeWidth={1.75} />
@@ -632,12 +641,41 @@ export function PostComposer({
             onClick={() => setPollOpen((value) => !value)}
             disabled={pending || !pollAllowed}
             aria-pressed={pollOpen}
-            className={cn('btn-subtle min-h-9 px-2 py-1.5', pollOpen && 'text-accent')}
+            className={cn('btn-subtle min-h-9 px-2 py-1.5', pollOpen && 'text-accent-text')}
             aria-label={pollOpen ? 'إلغاء الاستطلاع' : 'إضافة استطلاع'}
           >
             <BarChart3 className="h-4 w-4" strokeWidth={1.75} />
             <span className="hidden sm:inline">استطلاع</span>
           </button>
+
+          {!parentId && !quotedPost && !repostOfId && !threaded ? (
+            <FeatureHint
+              id="comments_toggle_v1"
+              title="إغلاق التعليقات"
+              description="أوقف الردود على هذه التدوينة قبل نشرها. يمكنك إعادة فتحها لاحقاً من قائمة الخيارات."
+            >
+              <button
+                type="button"
+                onClick={() => setCommentsDisabled((value) => !value)}
+                disabled={pending}
+                aria-pressed={commentsDisabled}
+                className={cn(
+                  'btn-subtle min-h-9 px-2 py-1.5',
+                  commentsDisabled && 'text-accent-text',
+                )}
+                aria-label={commentsDisabled ? 'فتح التعليقات' : 'إغلاق التعليقات'}
+              >
+                {commentsDisabled ? (
+                  <MessageCircleOff className="h-4 w-4" strokeWidth={1.75} />
+                ) : (
+                  <MessageCircle className="h-4 w-4" strokeWidth={1.75} />
+                )}
+                <span className="hidden sm:inline">
+                  {commentsDisabled ? 'التعليقات مغلقة' : 'إغلاق التعليقات'}
+                </span>
+              </button>
+            </FeatureHint>
+          ) : null}
 
           <span className="text-[12px] tabular-nums text-ink-faint">
             {images.length > 0 ? `${images.length} / ${MEDIA_LIMITS.maxImagesPerPost} صور` : ''}
@@ -645,7 +683,10 @@ export function PostComposer({
         </div>
 
         <div className="flex shrink-0 items-center gap-3">
-          <span className={cn('hidden font-mono text-[12px] tabular-nums sm:inline', counterClass)}>
+          <span
+            dir="ltr"
+            className={cn('hidden font-mono text-[12px] tabular-nums sm:inline', counterClass)}
+          >
             {length} / {MAX_LENGTH}
           </span>
           <span className={cn('sm:hidden', counterClass)}>

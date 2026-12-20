@@ -52,7 +52,7 @@ export async function createPostAction(input: CreatePostInput): Promise<ActionRe
   }
 
   // 10 تدوينات/ردود كل 5 دقائق لكل حساب (بعد التحقق المحلي، حتى لا تُستهلك على مدخل خاطئ)
-  if (!(await consumeRateLimit(supabase, `post:${user.id}`, 300, 10))) {
+  if (!(await consumeRateLimit(`post:${user.id}`, 300, 10))) {
     return actionFail(RATE_LIMIT_MESSAGE)
   }
 
@@ -66,7 +66,7 @@ export async function createPostAction(input: CreatePostInput): Promise<ActionRe
   if (input.parentId) {
     const { data: parent } = await supabase
       .from('posts')
-      .select('id, author_id, hidden')
+      .select('id, author_id, hidden, comments_disabled')
       .eq('id', input.parentId)
       .maybeSingle()
 
@@ -75,6 +75,9 @@ export async function createPostAction(input: CreatePostInput): Promise<ActionRe
     }
     if (parent.hidden) {
       return actionFail('لا يمكن الرد على تدوينة مخفية.')
+    }
+    if (parent.comments_disabled) {
+      return actionFail('التعليقات مغلقة على هذه التدوينة.')
     }
     parentAuthorId = parent.author_id
   }
@@ -125,6 +128,7 @@ export async function createPostAction(input: CreatePostInput): Promise<ActionRe
       parent_id: input.parentId ?? null,
       repost_of_id: input.repostOfId ?? null,
       quoted_post_id: quotedPostId,
+      comments_disabled: input.commentsDisabled === true,
     })
     .select('id')
     .single()
@@ -285,7 +289,7 @@ export async function createThreadAction(
     if (!moderation.ok) return actionFail(moderation.message ?? 'المحتوى يخالف ميثاق رَواق الأخلاقي.')
   }
 
-  if (!(await consumeRateLimit(supabase, `post:${user.id}`, 300, 10))) {
+  if (!(await consumeRateLimit(`post:${user.id}`, 300, 10))) {
     return actionFail(RATE_LIMIT_MESSAGE)
   }
 
@@ -488,6 +492,49 @@ export async function castPollVoteAction(
 
   revalidatePath('/', 'layout')
   return actionOk({ total_votes: total, options, my_option_id: optionId }, 'تم تسجيل تصويتك.')
+}
+
+/** إغلاق/فتح التعليقات على تدوينة يملكها المستخدم */
+export async function setPostCommentsDisabledAction(
+  postId: string,
+  disabled: boolean,
+): Promise<ActionResult<{ disabled: boolean }>> {
+  const supabase = await createClient()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  if (!user) return actionFail('يلزم تسجيل الدخول.')
+
+  const { data: post } = await supabase
+    .from('posts')
+    .select('author_id')
+    .eq('id', postId)
+    .maybeSingle()
+
+  if (!post) return actionFail('التدوينة لم تعد متاحة.')
+  if (post.author_id !== user.id) return actionFail('لا يمكنك تعديل تدوينة غيرك.')
+
+  const { error } = await supabase
+    .from('posts')
+    .update({ comments_disabled: disabled })
+    .eq('id', postId)
+    .eq('author_id', user.id)
+
+  if (error) {
+    if (isMissingSchemaError(error)) {
+      return actionFail('ميزة إغلاق التعليقات تحتاج تطبيق sql/014_phase4_features.sql على القاعدة.')
+    }
+    if (error.code === '42501') {
+      return actionFail('ميزة إغلاق التعليقات تحتاج صلاحية عمود comments_disabled (أعد تطبيق sql/014).')
+    }
+    return actionFail('تعذّر تحديث إعدادات التعليقات.')
+  }
+
+  revalidatePath('/', 'layout')
+  return actionOk(
+    { disabled },
+    disabled ? 'تم إغلاق التعليقات على هذه التدوينة.' : 'تم فتح التعليقات على هذه التدوينة.',
+  )
 }
 
 /** حذف تدوينة يملكها المستخدم */

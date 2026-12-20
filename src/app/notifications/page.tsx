@@ -23,7 +23,7 @@ export default async function NotificationsPage({
 
   return (
     <AppShell>
-      <div className="sticky top-0 z-10 border-b border-line bg-canvas/92 px-4 py-3 backdrop-blur-md sm:px-5">
+      <div className="border-b border-line bg-canvas/95 px-4 py-3 sm:px-5">
         <h1 className="text-[17px] font-semibold text-ink">الإشعارات</h1>
       </div>
 

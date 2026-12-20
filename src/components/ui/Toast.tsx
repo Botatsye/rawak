@@ -18,8 +18,14 @@ const ToastContext = createContext<{ toast: (message: string, kind?: ToastKind) 
 export function ToastProvider({ children }: { children: React.ReactNode }) {
   const [items, setItems] = useState<ToastItem[]>([])
   const counter = useRef(0)
+  const timers = useRef<Map<number, number>>(new Map())
 
   const dismiss = useCallback((id: number) => {
+    const timer = timers.current.get(id)
+    if (timer !== undefined) {
+      window.clearTimeout(timer)
+      timers.current.delete(id)
+    }
     setItems((previous) => previous.filter((item) => item.id !== id))
   }, [])
 
@@ -28,22 +34,29 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       counter.current += 1
       const id = counter.current
       setItems((previous) => [...previous.slice(-3), { id, kind, message }])
-      window.setTimeout(() => dismiss(id), kind === 'error' ? 5200 : 3600)
+      const timer = window.setTimeout(() => dismiss(id), kind === 'error' ? 5200 : 3600)
+      timers.current.set(id, timer)
     },
     [dismiss],
   )
 
+  useEffect(() => {
+    const map = timers.current
+    return () => {
+      map.forEach((timer) => window.clearTimeout(timer))
+      map.clear()
+    }
+  }, [])
+
   return (
     <ToastContext.Provider value={{ toast }}>
       {children}
-      <div
-        className="pointer-events-none fixed inset-x-0 bottom-20 z-[120] flex flex-col items-center gap-2 px-4 md:bottom-6"
-        role="status"
-        aria-live="polite"
-      >
+      <div className="pointer-events-none fixed inset-x-0 bottom-20 z-[120] flex flex-col items-center gap-2 px-4 md:bottom-6">
         {items.map((item) => (
           <div
             key={item.id}
+            role={item.kind === 'error' ? 'alert' : 'status'}
+            aria-live={item.kind === 'error' ? 'assertive' : 'polite'}
             className={cn(
               'pointer-events-auto flex w-full max-w-md items-start gap-3 rounded-editorial border px-4 py-3 shadow-lg backdrop-blur-sm animate-slide-up',
               item.kind === 'success' && 'border-accent/40 bg-accent/10 text-ink',
@@ -53,7 +66,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
           >
             <span className="mt-0.5 shrink-0">
               {item.kind === 'success' ? (
-                <CheckCircle2 className="h-4 w-4 text-accent" strokeWidth={1.75} />
+                <CheckCircle2 className="h-4 w-4 text-accent-text" strokeWidth={1.75} />
               ) : item.kind === 'error' ? (
                 <AlertTriangle className="h-4 w-4 text-crimson" strokeWidth={1.75} />
               ) : (

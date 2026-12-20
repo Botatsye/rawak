@@ -32,6 +32,7 @@ export async function reportPostAction(
     .select('id')
     .eq('reporter_id', user.id)
     .eq('post_id', postId)
+    .eq('status', 'open')
     .maybeSingle()
 
   if (existing) {
@@ -39,7 +40,7 @@ export async function reportPostAction(
   }
 
   // 5 بلاغات مقبولة كل ساعة
-  if (!(await consumeRateLimit(supabase, `report:${user.id}`, 3600, 5))) {
+  if (!(await consumeRateLimit(`report:${user.id}`, 3600, 5))) {
     return actionFail(RATE_LIMIT_MESSAGE)
   }
 
@@ -88,6 +89,7 @@ export async function reportUserAction(
     .select('id')
     .eq('reporter_id', user.id)
     .eq('reported_user_id', profileId)
+    .eq('status', 'open')
     .maybeSingle()
 
   if (existing) {
@@ -95,7 +97,7 @@ export async function reportUserAction(
   }
 
   // 5 بلاغات مقبولة كل ساعة
-  if (!(await consumeRateLimit(supabase, `report:${user.id}`, 3600, 5))) {
+  if (!(await consumeRateLimit(`report:${user.id}`, 3600, 5))) {
     return actionFail(RATE_LIMIT_MESSAGE)
   }
 
@@ -126,7 +128,7 @@ export async function blockUserAction(profileId: string): Promise<ActionResult<n
   if (profileId === user.id) return actionFail('لا يمكنك حظر حسابك.')
 
   const { data: existing } = await supabase
-    .from('blocks')
+    .from('user_blocks')
     .select('blocker_id')
     .eq('blocker_id', user.id)
     .eq('blocked_id', profileId)
@@ -137,7 +139,7 @@ export async function blockUserAction(profileId: string): Promise<ActionResult<n
   }
 
   const { error } = await supabase
-    .from('blocks')
+    .from('user_blocks')
     .insert({ blocker_id: user.id, blocked_id: profileId })
 
   if (error) {
@@ -158,7 +160,7 @@ export async function unblockUserAction(profileId: string): Promise<ActionResult
   if (!user) return actionFail('يلزم تسجيل الدخول.')
 
   const { error } = await supabase
-    .from('blocks')
+    .from('user_blocks')
     .delete()
     .eq('blocker_id', user.id)
     .eq('blocked_id', profileId)

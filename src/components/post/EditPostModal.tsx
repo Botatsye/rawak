@@ -73,7 +73,10 @@ export function EditPostModal({ open, onClose, postId, initialBody, onSaved }: E
         </p>
       ) : null}
       <div className="mt-3 flex items-center justify-between gap-3">
-        <span className={cn('text-[12px] tabular-nums', over ? 'text-crimson' : 'text-ink-faint')}>
+        <span
+          dir="ltr"
+          className={cn('text-[12px] tabular-nums', over ? 'text-crimson' : 'text-ink-faint')}
+        >
           {body.length} / {MAX_LENGTH}
         </span>
         <div className="flex items-center gap-2">

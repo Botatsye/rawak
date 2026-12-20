@@ -1,16 +1,20 @@
 'use client'
 
-import { useState, useTransition } from 'react'
+import { useEffect, useRef, useState, useTransition } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { Copy, MessageSquare, MoreHorizontal, Pencil, ShieldAlert, UserCheck } from 'lucide-react'
+import { Copy, MessageSquare, MoreHorizontal, Pencil, Settings, ShieldAlert, UserCheck, Volume2, VolumeX } from 'lucide-react'
 
 import { Avatar } from '@/components/ui/Avatar'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge'
+import { GenderBadge } from '@/components/ui/GenderBadge'
+import { FeatureHint } from '@/components/ui/FeatureHints'
 import { useToast } from '@/components/ui/Toast'
 import { useSession } from '@/components/layout/SessionProvider'
 import { blockUserAction } from '@/lib/actions/moderation'
+import { muteUserAction, unmuteUserAction } from '@/lib/actions/relations'
+import { ReportModal } from '@/components/post/ReportModal'
 import { startConversationAction } from '@/lib/actions/messages'
 import { toggleFollowAction } from '@/lib/actions/interactions'
 import { publicMediaUrl } from '@/lib/storage'
@@ -24,6 +28,7 @@ export interface ProfileHeaderData {
   avatar_path: string | null
   cover_path: string | null
   is_verified: boolean
+  gender?: 'male' | 'female' | null
   follower_count: number
   following_count: number
   post_count: number
@@ -37,6 +42,7 @@ interface ProfileHeaderProps {
   isFollowing: boolean
   followsViewer: boolean
   canMessage: boolean
+  mutedByViewer?: boolean
   onConnections: (kind: 'followers' | 'following') => void
   /** يُستدعى عند اختيار «تعديل الملف الشخصي» */
   onEdit?: () => void
@@ -48,6 +54,7 @@ export function ProfileHeader({
   isFollowing,
   followsViewer,
   canMessage,
+  mutedByViewer = false,
   onConnections,
   onEdit,
 }: ProfileHeaderProps) {
@@ -61,7 +68,33 @@ export function ProfileHeader({
   const [followerCount, setFollowerCount] = useState(profile.follower_count)
   const [menuOpen, setMenuOpen] = useState(false)
   const [blockOpen, setBlockOpen] = useState(false)
+  const [reportOpen, setReportOpen] = useState(false)
+  const [muted, setMuted] = useState(mutedByViewer)
   const [messaging, setMessaging] = useState(false)
+  const menuRef = useRef<HTMLDivElement>(null)
+  const menuTriggerRef = useRef<HTMLButtonElement>(null)
+
+  // إغلاق قائمة الحساب بالنقر خارجها أو بمفتاح Escape
+  useEffect(() => {
+    if (!menuOpen) return
+    const onPointerDown = (event: PointerEvent) => {
+      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
+        setMenuOpen(false)
+      }
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setMenuOpen(false)
+        menuTriggerRef.current?.focus()
+      }
+    }
+    document.addEventListener('pointerdown', onPointerDown)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown)
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [menuOpen])
 
   const isOwnProfile = viewerId === profile.id
 
@@ -141,6 +174,17 @@ export function ProfileHeader({
     router.refresh()
   }
 
+  const onToggleMute = async () => {
+    const result = muted ? await unmuteUserAction(profile.id) : await muteUserAction(profile.id)
+    if (!result.ok) {
+      toast(result.error, 'error')
+      return
+    }
+    setMuted(!muted)
+    toast(result.message ?? 'تم تحديث الكتم.', 'success')
+    router.refresh()
+  }
+
   const cover = publicMediaUrl(profile.cover_path, 'covers')
 
   return (
@@ -195,17 +239,22 @@ export function ProfileHeader({
 
           <div className="flex items-center gap-2 pb-1">
             {isOwnProfile ? (
-              onEdit ? (
-                <button type="button" onClick={onEdit} className="btn-ghost">
-                  <Pencil className="h-4 w-4" strokeWidth={1.75} />
-                  تعديل الملف الشخصي
-                </button>
-              ) : (
-                <Link href="/settings" className="btn-ghost">
-                  <Pencil className="h-4 w-4" strokeWidth={1.75} />
-                  تعديل الملف الشخصي
+              <>
+                {onEdit ? (
+                  <button type="button" onClick={onEdit} className="btn-ghost hidden sm:inline-flex">
+                    <Pencil className="h-4 w-4" strokeWidth={1.75} />
+                    تعديل الملف الشخصي
+                  </button>
+                ) : null}
+                <Link
+                  href="/settings"
+                  aria-label="إعدادات الحساب"
+                  title="إعدادات الحساب"
+                  className="btn-ghost inline-flex h-10 w-10 shrink-0 items-center justify-center px-0 sm:h-9 sm:w-9"
+                >
+                  <Settings className="h-[18px] w-[18px]" strokeWidth={1.75} />
                 </Link>
-              )
+              </>
             ) : (
               <>
                 <button
@@ -231,17 +280,19 @@ export function ProfileHeader({
                     'btn px-4',
                     following
                       ? 'border border-line text-ink-muted transition hover:border-crimson/40 hover:text-crimson'
-                      : 'border border-accent/50 text-accent transition hover:bg-accent/10',
+                      : 'border border-accent/50 text-accent-text transition hover:bg-accent/10',
                   )}
                 >
                   {following ? 'تتابعه' : 'متابعة'}
                 </button>
 
-                <div className="relative">
+                <div ref={menuRef} className="relative">
                   <button
+                    ref={menuTriggerRef}
                     type="button"
                     onClick={() => setMenuOpen((value) => !value)}
                     aria-label="خيارات الحساب"
+                    aria-haspopup="menu"
                     aria-expanded={menuOpen}
                     className="rounded-editorial p-1.5 text-ink-faint transition hover:bg-surface-hover hover:text-ink"
                   >
@@ -270,6 +321,30 @@ export function ProfileHeader({
                         role="menuitem"
                         onClick={() => {
                           setMenuOpen(false)
+                          void onToggleMute()
+                        }}
+                        className="flex w-full items-center gap-2.5 px-3.5 py-2 text-[13px] text-ink-soft transition hover:bg-surface-hover hover:text-ink"
+                      >
+                        {muted ? <Volume2 className="h-4 w-4" strokeWidth={1.75} /> : <VolumeX className="h-4 w-4" strokeWidth={1.75} />}
+                        {muted ? 'إلغاء كتم الحساب' : 'كتم الحساب'}
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setMenuOpen(false)
+                          setReportOpen(true)
+                        }}
+                        className="flex w-full items-center gap-2.5 px-3.5 py-2 text-[13px] text-ink-soft transition hover:bg-surface-hover hover:text-ink"
+                      >
+                        <ShieldAlert className="h-4 w-4" strokeWidth={1.75} />
+                        الإبلاغ عن الحساب
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setMenuOpen(false)
                           setBlockOpen(true)
                         }}
                         className="flex w-full items-center gap-2.5 px-3.5 py-2 text-[13px] text-crimson transition hover:bg-crimson/10"
@@ -287,8 +362,19 @@ export function ProfileHeader({
 
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <div className="flex min-w-0 items-center gap-1.5">
-            <h1 className="text-lg font-semibold text-ink">{profile.full_name}</h1>
+            <h1 className="min-w-0 break-words text-lg font-semibold text-ink">{profile.full_name}</h1>
             {profile.is_verified ? <VerifiedBadge size="md" /> : null}
+            {isOwnProfile ? (
+              <FeatureHint
+                id="gender_badge_v1"
+                title="شارة الجنس"
+                description="تُعرض شارة هادئة بجانب اسمك لتمييز الحسابات."
+              >
+                <GenderBadge gender={profile.gender} withLabel />
+              </FeatureHint>
+            ) : (
+              <GenderBadge gender={profile.gender} withLabel />
+            )}
           </div>
           <span className="text-[13px] text-ink-muted" dir="ltr">
             @{profile.username}
@@ -302,7 +388,7 @@ export function ProfileHeader({
         </div>
 
         {profile.bio ? (
-          <p className="mt-2 whitespace-pre-wrap text-[13px] leading-[1.9] text-ink-soft">
+          <p className="mt-2 whitespace-pre-wrap break-words text-[13px] leading-[1.9] text-ink-soft">
             {profile.bio}
           </p>
         ) : null}
@@ -331,6 +417,8 @@ export function ProfileHeader({
           </span>
         </div>
       </div>
+
+      <ReportModal open={reportOpen} onClose={() => setReportOpen(false)} userId={profile.id} />
 
       <ConfirmDialog
         open={blockOpen}

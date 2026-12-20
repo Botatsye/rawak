@@ -73,7 +73,7 @@ export function FollowButton({
           size === 'sm' ? 'min-h-8 px-3 py-1 text-[12px]' : 'min-h-9 px-4 py-1.5 text-[13px]',
           following
             ? 'border-line text-ink-muted hover:border-crimson/40 hover:text-crimson'
-            : 'border-accent/50 text-accent hover:bg-accent/10',
+            : 'border-accent/50 text-accent-text hover:bg-accent/10',
           className,
         )}
       >

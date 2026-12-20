@@ -9,10 +9,10 @@ import { FollowButton } from '@/components/explore/FollowButton'
 import { PostCard } from '@/components/post/PostCard'
 import { SearchBox } from '@/components/explore/SearchBox'
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge'
-import { fetchSuggestedAccounts, fetchTrendingHashtags, searchPosts, searchProfiles } from '@/lib/data/feed'
+import { fetchSuggestedAccounts, fetchTrendingHashtags, searchHashtags, searchPosts, searchProfiles } from '@/lib/data/feed'
 import { getCurrentUser } from '@/lib/supabase/server'
 import { publicMediaUrl } from '@/lib/storage'
-import { cn } from '@/lib/utils'
+import { arabicPlural, cn } from '@/lib/utils'
 
 export const dynamic = 'force-dynamic'
 
@@ -41,35 +41,16 @@ export default async function ExplorePage({
 
   const user = await getCurrentUser()
 
-  const [posts, people, trending] = await Promise.all([
-    query.length >= 2 && activeTab === 'posts' ? searchPosts(query, 30) : Promise.resolve([]),
-    query.length >= 2 && activeTab === 'people' ? searchProfiles(query, 20) : Promise.resolve([]),
+  const hasQuery = query.length >= 1
+  const [posts, people, tagResults, trending] = await Promise.all([
+    hasQuery && activeTab === 'posts' ? searchPosts(query, 30) : Promise.resolve([]),
+    hasQuery && activeTab === 'people' ? searchProfiles(query, 20) : Promise.resolve([]),
+    hasQuery && activeTab === 'tags' ? searchHashtags(query.replace(/^#/, ''), 20) : Promise.resolve([]),
     fetchTrendingHashtags(12),
   ])
 
-  const suggested = query.length >= 2 ? await fetchSuggestedAccounts(4) : []
-
-  // الوسوم المطابقة للاستعلام: من نتائج التدوينات + الوسوم النشطة
-  const matchingTags: { tag: string; count: number }[] = []
-  if (query.length >= 2 && activeTab === 'tags') {
-    const seen = new Map<string, number>()
-    const matchedPosts = await searchPosts(query, 50)
-    for (const post of matchedPosts) {
-      for (const tag of post.hashtags ?? []) {
-        seen.set(tag, (seen.get(tag) ?? 0) + 1)
-      }
-    }
-    for (const item of trending) {
-      if (!seen.has(item.tag)) seen.set(item.tag, item.posts_count)
-    }
-    const needle = query.replace(/^#/, '').toLowerCase()
-    for (const [tag, count] of seen) {
-      if (tag.toLowerCase().includes(needle)) {
-        matchingTags.push({ tag, count })
-      }
-    }
-    matchingTags.sort((a, b) => b.count - a.count)
-  }
+  const suggested = !hasQuery && activeTab === 'people' ? await fetchSuggestedAccounts(4) : []
+  const matchingTags = tagResults.map((item) => ({ tag: item.tag, count: item.posts_count }))
 
   const buildTabHref = (key: ExploreTab) => {
     const params = new URLSearchParams()
@@ -81,7 +62,7 @@ export default async function ExplorePage({
 
   return (
     <AppShell>
-      <div className="sticky top-0 z-20 border-b border-line bg-canvas/92 backdrop-blur-md">
+      <div className="sticky top-0 z-20 border-b border-line bg-canvas/95 backdrop-blur-md">
         <div className="px-4 py-3 sm:px-5">
           <h1 className="mb-3 text-[17px] font-semibold text-ink">استكشف</h1>
           <SearchBox initialValue={query} placeholder="ابحث عن تدوينة أو حساب أو وسم…" />
@@ -107,7 +88,7 @@ export default async function ExplorePage({
         </div>
       </div>
 
-      {query.length < 2 ? (
+      {!hasQuery ? (
         <div>
           {activeTab === 'tags' ? (
             <section className="px-4 py-5 sm:px-5">
@@ -128,7 +109,7 @@ export default async function ExplorePage({
                       >
                         <span className="text-[13px] text-ink-soft">#{item.tag}</span>
                         <span className="font-mono text-[11px] text-ink-faint">
-                          {item.posts_count} تدوينات
+                          {arabicPlural(item.posts_count, 'تدوينة', 'تدوينتان', 'تدوينات', 'تدوينةً')}
                         </span>
                       </Link>
                     </li>
@@ -158,7 +139,7 @@ export default async function ExplorePage({
                         <span className="flex min-w-0 items-center gap-1.5">
                           <Link
                             href={`/profile/${profile.username}`}
-                            className="truncate text-[14px] font-medium text-ink hover:text-accent"
+                            className="truncate text-[14px] font-medium text-ink hover:text-accent-text"
                           >
                             {profile.full_name}
                           </Link>
@@ -207,7 +188,7 @@ export default async function ExplorePage({
                   <span className="flex min-w-0 items-center gap-1.5">
                     <Link
                       href={`/profile/${profile.username}`}
-                      className="truncate text-[14px] font-semibold text-ink hover:text-accent"
+                      className="truncate text-[14px] font-semibold text-ink hover:text-accent-text"
                     >
                       {profile.full_name}
                     </Link>
@@ -248,7 +229,9 @@ export default async function ExplorePage({
                     className="flex items-center justify-between rounded-editorial border border-line px-3.5 py-2.5 transition hover:border-line-strong hover:bg-surface"
                   >
                     <span className="text-[13px] text-ink-soft">#{item.tag}</span>
-                    <span className="font-mono text-[11px] text-ink-faint">{item.count} تدوينات</span>
+                    <span className="font-mono text-[11px] text-ink-faint">
+                      {arabicPlural(item.count, 'تدوينة', 'تدوينتان', 'تدوينات', 'تدوينةً')}
+                    </span>
                   </Link>
                 </li>
               ))}

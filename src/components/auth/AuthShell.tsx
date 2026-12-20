@@ -31,7 +31,7 @@ export function AuthShell({
       </svg>
 
       <Link href="/" className="relative mb-10" aria-label="رَواق — الصفحة الرئيسية">
-        <Wordmark size={34} className="[&>span:last-child]:text-[1.6rem]" />
+        <Wordmark size={40} className="[&>span:last-child]:text-[1.6rem]" />
       </Link>
 
       <div className="relative w-full max-w-[420px]">

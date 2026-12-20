@@ -1,12 +1,20 @@
 'use client'
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import type { Gender, UserRole } from '@/lib/database.types'
 
 export interface SessionUser {
   id: string
   username: string
   fullName: string
   avatarPath: string | null
+  role: UserRole
+  gender: Gender | null
+  usernameChangedAt: string | null
+  seenHints: string[]
+  isSuspended: boolean
+  suspendedUntil: string | null
+  suspendReason: string | null
 }
 
 interface SessionValue {

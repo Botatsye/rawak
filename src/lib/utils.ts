@@ -134,9 +134,14 @@ export function normalizeUsername(value: string): string {
 }
 
 export const USERNAME_PATTERN = /^[a-z0-9_]{3,24}$/
+export const LOGIN_USERNAME_PATTERN = /^[a-z0-9_]{1,30}$/
 
 export function isValidUsername(value: string): boolean {
   return USERNAME_PATTERN.test(value)
+}
+
+export function isValidLoginUsername(value: string): boolean {
+  return LOGIN_USERNAME_PATTERN.test(value)
 }
 
 /** تقوية كلمة المرور: 0–4 */

@@ -33,6 +33,7 @@ const config: Config = {
         accent: {
           DEFAULT: 'rgb(var(--accent-primary) / <alpha-value>)',
           hover: 'rgb(var(--accent-primary-hover) / <alpha-value>)',
+          text: 'rgb(var(--accent-text) / <alpha-value>)',
         },
         amber: 'rgb(var(--accent-secondary) / <alpha-value>)',
         crimson: {

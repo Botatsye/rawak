@@ -56,7 +56,7 @@ export function ConnectionsModal({ open, onClose, kind, users, title }: Connecti
                 <span className="flex min-w-0 items-center gap-1.5">
                   <Link
                     href={`/profile/${user.username}`}
-                    className="truncate text-[13px] font-medium text-ink transition hover:text-accent"
+                    className="truncate text-[13px] font-medium text-ink transition hover:text-accent-text"
                   >
                     {user.full_name}
                   </Link>

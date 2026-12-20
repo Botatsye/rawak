@@ -128,7 +128,7 @@ export function PollCard({ poll, disabled = false }: PollCardProps) {
                 <span className="relative flex items-center justify-between gap-3">
                   <span className="flex min-w-0 items-center gap-1.5">
                     {isMine ? (
-                      <Check className="h-3.5 w-3.5 shrink-0 text-accent" strokeWidth={2.4} />
+                      <Check className="h-3.5 w-3.5 shrink-0 text-accent-text" strokeWidth={2.4} />
                     ) : null}
                     <span
                       className={cn(

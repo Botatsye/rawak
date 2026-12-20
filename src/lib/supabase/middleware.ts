@@ -14,13 +14,16 @@ export const GUEST_ONLY_PATHS = ['/login', '/register']
  * تحديث الجلسة في كل طلب، مع حراسة المسارات الخاصة.
  * تُستدعى من src/middleware.ts.
  */
-export async function updateSession(request: NextRequest) {
+export async function updateSession(request: NextRequest, requestHeaders?: Headers) {
+  const headers = requestHeaders ?? new Headers(request.headers)
+  const nextOptions = { request: { headers } }
+
   // لا تُنشأ جلسة قبل ضبط متغيرات البيئة — تُعرض صفحة الإعداد بدل الانهيار الصامت
   if (missingEnvVars().length > 0) {
-    return NextResponse.next({ request })
+    return NextResponse.next(nextOptions)
   }
 
-  let supabaseResponse = NextResponse.next({ request })
+  let supabaseResponse = NextResponse.next(nextOptions)
 
   const supabase = createServerClient<Database>(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -32,7 +35,7 @@ export async function updateSession(request: NextRequest) {
         },
         setAll(cookiesToSet) {
           cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value))
-          supabaseResponse = NextResponse.next({ request })
+          supabaseResponse = NextResponse.next(nextOptions)
           cookiesToSet.forEach(({ name, value, options }) => {
             supabaseResponse.cookies.set(name, value, options)
           })

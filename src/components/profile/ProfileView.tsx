@@ -38,6 +38,7 @@ interface ProfileViewProps {
   pinnedPost?: PostWithAuthor | null
   /** هل حظر المشاهد هذا الحساب؟ */
   blockedByViewer: boolean
+  mutedByViewer?: boolean
   /** هل حظر هذا الحساب المشاهد؟ */
   blockedViewer: boolean
 }
@@ -55,6 +56,7 @@ export function ProfileView({
   pinnedPost = null,
   blockedByViewer,
   blockedViewer,
+  mutedByViewer = false,
 }: ProfileViewProps) {
   const toast = useToast()
   const router = useRouter()
@@ -104,11 +106,12 @@ export function ProfileView({
         isFollowing={isFollowing}
         followsViewer={followsViewer}
         canMessage={canMessage}
+        mutedByViewer={mutedByViewer}
         onConnections={(kind) => setConnections(kind)}
         onEdit={viewerId === profile.id ? () => setEditOpen(true) : undefined}
       />
 
-      <div className="sticky top-0 z-20 flex items-center overflow-x-auto border-b border-line bg-canvas/92 backdrop-blur-md">
+      <div className="sticky top-0 z-20 flex items-center overflow-x-auto border-b border-line bg-canvas/95 backdrop-blur-md">
         {TABS.map((item) => (
           <Link
             key={item.key}

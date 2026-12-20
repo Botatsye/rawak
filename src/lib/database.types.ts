@@ -9,6 +9,9 @@ export type DmPrivacy = 'following_only' | 'everyone' | 'closed'
 export type NotificationType = 'like' | 'reply' | 'repost' | 'follow' | 'mention'
 export type ReportCategory = 'indecent' | 'abuse' | 'scam_gambling' | 'spam'
 export type HiddenReason = 'reports' | 'moderation' | 'deleted'
+export type UserRole = 'user' | 'moderator' | 'admin'
+export type Gender = 'male' | 'female'
+export type ReportStatus = 'open' | 'resolved' | 'dismissed'
 
 export type Database = {
   public: {
@@ -23,11 +26,21 @@ export type Database = {
           cover_path: string | null
           dm_privacy: DmPrivacy
           is_verified: boolean
+          /** الجنس: يُعيَّن مرة واحدة عبر set_initial_gender */
+          gender: Gender | null
+          /** وقت آخر تغيير لاسم المستخدم */
+          username_changed_at: string | null
+          /** معرّفات تلميحات الاستخدام التي شاهدها المستخدم */
+          seen_hints: string[]
           follower_count: number
           following_count: number
           post_count: number
           /** التدوينة المثبّتة أعلى الملف الشخصي */
           pinned_post_id: string | null
+          role: UserRole
+          is_suspended: boolean
+          suspended_until: string | null
+          suspend_reason: string | null
           created_at: string
           updated_at: string
         }
@@ -40,10 +53,17 @@ export type Database = {
           cover_path?: string | null
           dm_privacy?: DmPrivacy
           is_verified?: boolean
+          gender?: Gender | null
+          username_changed_at?: string | null
+          seen_hints?: string[]
           follower_count?: number
           following_count?: number
           post_count?: number
           pinned_post_id?: string | null
+          role?: UserRole
+          is_suspended?: boolean
+          suspended_until?: string | null
+          suspend_reason?: string | null
           created_at?: string
           updated_at?: string
         }
@@ -55,10 +75,17 @@ export type Database = {
           cover_path?: string | null
           dm_privacy?: DmPrivacy
           is_verified?: boolean
+          gender?: Gender | null
+          username_changed_at?: string | null
+          seen_hints?: string[]
           follower_count?: number
           following_count?: number
           post_count?: number
           pinned_post_id?: string | null
+          role?: UserRole
+          is_suspended?: boolean
+          suspended_until?: string | null
+          suspend_reason?: string | null
           updated_at?: string
         }
         Relationships: []
@@ -77,6 +104,8 @@ export type Database = {
           thread_position: number | null
           /** وقت آخر تعديل على النص */
           edited_at: string | null
+          /** هل التعليقات مغلقة على هذه التدوينة؟ */
+          comments_disabled: boolean
           body: string
           media_paths: string[]
           hashtags: string[]
@@ -85,6 +114,7 @@ export type Database = {
           hidden: boolean
           hidden_at: string | null
           hidden_reason: HiddenReason | null
+          is_hidden: boolean
           like_count: number
           reply_count: number
           repost_count: number
@@ -99,12 +129,14 @@ export type Database = {
           thread_root_id?: string | null
           thread_position?: number | null
           edited_at?: string | null
+          comments_disabled?: boolean
           body?: string
           media_paths?: string[]
           hashtags?: string[]
           hidden?: boolean
           hidden_at?: string | null
           hidden_reason?: HiddenReason | null
+          is_hidden?: boolean
           like_count?: number
           reply_count?: number
           repost_count?: number
@@ -116,11 +148,13 @@ export type Database = {
           thread_root_id?: string | null
           thread_position?: number | null
           edited_at?: string | null
+          comments_disabled?: boolean
           media_paths?: string[]
           hashtags?: string[]
           hidden?: boolean
           hidden_at?: string | null
           hidden_reason?: HiddenReason | null
+          is_hidden?: boolean
           like_count?: number
           reply_count?: number
           repost_count?: number
@@ -151,14 +185,54 @@ export type Database = {
         Update: { blocker_id?: string; blocked_id?: string; created_at?: string }
         Relationships: []
       }
+      user_blocks: {
+        Row: { blocker_id: string; blocked_id: string; created_at: string }
+        Insert: { blocker_id: string; blocked_id: string; created_at?: string }
+        Update: Record<string, never>
+        Relationships: []
+      }
+      user_mutes: {
+        Row: { muter_id: string; muted_id: string; created_at: string }
+        Insert: { muter_id: string; muted_id: string; created_at?: string }
+        Update: Record<string, never>
+        Relationships: []
+      }
+      moderation_logs: {
+        Row: {
+          id: string
+          actor_id: string
+          action: string
+          target_type: string
+          target_id: string | null
+          reason: string
+          metadata: Json
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          actor_id: string
+          action: string
+          target_type: string
+          target_id?: string | null
+          reason?: string
+          metadata?: Json
+          created_at?: string
+        }
+        Update: Record<string, never>
+        Relationships: []
+      }
       reports: {
         Row: {
           id: string
           reporter_id: string
           post_id: string | null
           reported_user_id: string | null
+          story_id: string | null
           category: ReportCategory
           notes: string
+          status: ReportStatus
+          resolved_by: string | null
+          resolved_at: string | null
           created_at: string
         }
         Insert: {
@@ -166,8 +240,12 @@ export type Database = {
           reporter_id: string
           post_id?: string | null
           reported_user_id?: string | null
+          story_id?: string | null
           category: ReportCategory
           notes?: string
+          status?: ReportStatus
+          resolved_by?: string | null
+          resolved_at?: string | null
           created_at?: string
         }
         Update: {
@@ -175,8 +253,12 @@ export type Database = {
           reporter_id?: string
           post_id?: string | null
           reported_user_id?: string | null
+          story_id?: string | null
           category?: ReportCategory
           notes?: string
+          status?: ReportStatus
+          resolved_by?: string | null
+          resolved_at?: string | null
           created_at?: string
         }
         Relationships: []
@@ -249,6 +331,7 @@ export type Database = {
           user_id: string
           media_url: string
           caption: string
+          is_hidden: boolean
           created_at: string
           expires_at: string
         }
@@ -257,10 +340,11 @@ export type Database = {
           user_id: string
           media_url: string
           caption?: string
+          is_hidden?: boolean
           created_at?: string
           expires_at?: string
         }
-        Update: { media_url?: string; caption?: string; expires_at?: string }
+        Update: { media_url?: string; caption?: string; is_hidden?: boolean; expires_at?: string }
         Relationships: []
       }
       story_views: {
@@ -424,6 +508,100 @@ export type Database = {
         Args: { p_limit?: number }
         Returns: Database['public']['Tables']['profiles']['Row'][]
       }
+      get_suggested_feed: {
+        Args: {
+          p_limit?: number
+          p_cursor_score?: number | null
+          p_cursor_created?: string | null
+          p_cursor_id?: string | null
+        }
+        Returns: {
+          id: string
+          author_id: string
+          parent_id: string | null
+          repost_of_id: string | null
+          body: string
+          media_paths: string[]
+          hashtags: string[]
+          hidden: boolean
+          hidden_at: string | null
+          hidden_reason: HiddenReason | null
+          like_count: number
+          reply_count: number
+          repost_count: number
+          created_at: string
+          score: number
+        }[]
+      }
+      search_posts: {
+        Args: { p_query: string; p_limit?: number }
+        Returns: Database['public']['Tables']['posts']['Row'][]
+      }
+      search_profiles: {
+        Args: { p_query: string; p_limit?: number }
+        Returns: Database['public']['Tables']['profiles']['Row'][]
+      }
+      search_hashtags: {
+        Args: { p_query: string; p_limit?: number }
+        Returns: { tag: string; posts_count: number }[]
+      }
+      normalize_arabic: { Args: { input: string }; Returns: string }
+      normalize_arabic_array: { Args: { tags: string[] }; Returns: string[] }
+      is_staff: { Args: Record<string, never>; Returns: boolean }
+      is_admin: { Args: Record<string, never>; Returns: boolean }
+      is_user_suspended: { Args: { p_user: string }; Returns: boolean }
+      is_muted_between: { Args: { muter: string; muted: string }; Returns: boolean }
+      muted_profile_ids: { Args: Record<string, never>; Returns: string[] }
+      reconcile_all_counters: { Args: Record<string, never>; Returns: Json }
+      admin_overview: {
+        Args: Record<string, never>
+        Returns: { users: number; posts: number; open_reports: number; suspended: number; active_stories: number }[]
+      }
+      admin_set_suspension: {
+        Args: { p_user: string; p_until: string | null; p_reason: string }
+        Returns: undefined
+      }
+      admin_clear_suspension: {
+        Args: { p_user: string; p_reason?: string }
+        Returns: undefined
+      }
+      admin_set_role: {
+        Args: { p_user: string; p_role: UserRole; p_reason?: string }
+        Returns: undefined
+      }
+      admin_moderate_report: {
+        Args: { p_report_id: string; p_action: string; p_reason: string; p_until?: string | null }
+        Returns: undefined
+      }
+      get_my_account_state: {
+        Args: Record<string, never>
+        Returns: {
+          username: string
+          full_name: string
+          avatar_path: string | null
+          role: UserRole
+          gender: Gender | null
+          username_changed_at: string | null
+          seen_hints: string[]
+          is_suspended: boolean
+          suspended_until: string | null
+          suspend_reason: string | null
+        }[]
+      }
+      admin_list_users: {
+        Args: { p_query?: string }
+        Returns: {
+          id: string
+          username: string
+          full_name: string
+          role: UserRole
+          is_suspended: boolean
+          suspended_until: string | null
+          suspend_reason: string | null
+          created_at: string
+          post_count: number
+        }[]
+      }
       get_unread_notification_count: { Args: Record<string, never>; Returns: number }
       get_unread_dm_count: { Args: Record<string, never>; Returns: number }
       get_conversation_list: {
@@ -459,6 +637,18 @@ export type Database = {
       is_follow_allowed: { Args: { p_other: string }; Returns: boolean }
       blocked_profile_ids: { Args: Record<string, never>; Returns: string[] }
       is_post_visible: { Args: { p_post_id: string }; Returns: boolean }
+      comments_allowed: { Args: { p_post_id: string }; Returns: boolean }
+      set_initial_gender: { Args: { p_gender: string }; Returns: string }
+      change_username: {
+        Args: { p_new_username: string }
+        Returns: { username: string; username_changed_at: string }[]
+      }
+      mark_hint_seen: { Args: { p_hint_id: string }; Returns: string[] }
+      reset_seen_hints: { Args: Record<string, never>; Returns: string[] }
+      admin_set_gender: {
+        Args: { p_user: string; p_gender: string; p_reason?: string }
+        Returns: undefined
+      }
       moderation_violation: { Args: { t: string }; Returns: string | null }
       normalize_arabic_text: { Args: { t: string | null }; Returns: string | null }
       cast_poll_vote: {
@@ -524,7 +714,10 @@ export type QuotedPostView = {
 
 /** بطاقة التدوينة بعد ضمّ بيانات صاحبها */
 export type PostWithAuthor = Post & {
-  author: Pick<Profile, 'id' | 'username' | 'full_name' | 'avatar_path' | 'is_verified' | 'dm_privacy'>
+  author: Pick<
+    Profile,
+    'id' | 'username' | 'full_name' | 'avatar_path' | 'is_verified' | 'dm_privacy' | 'gender'
+  >
   /** صاحب إعادة النشر (إن وُجدت) */
   reposter?: Pick<Profile, 'id' | 'username' | 'full_name'> | null
   /** كل من أعاد نشر التدوينة (قد يعيدها أكثر من حساب) */
@@ -538,6 +731,8 @@ export type PostWithAuthor = Post & {
   liked_by_me?: boolean
   bookmarked_by_me?: boolean
   reposted_by_me?: boolean
+  blocked_by_me?: boolean
+  muted_by_me?: boolean
   score?: number
   /** التدوينة المقتبَسة (null إن حُذفت أو تعذّر جلبها) */
   quoted?: QuotedPostView | null

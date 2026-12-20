@@ -1,42 +1,45 @@
 import { headers } from 'next/headers'
-import type { SupabaseClient } from '@supabase/supabase-js'
 
-import type { Database } from '@/lib/database.types'
+import { createServiceRoleClient } from '@/lib/supabase/admin'
 
 /**
  * حدّ معدّل مركزي في قاعدة البيانات (جدول rate_limits).
- * عند تعذّر الاستدعاء نسمح بالطلب حتى لا يتعطّل الموقع إن لم يُطبَّق سكربت
- * SQL بعد، مع تسجيل الخطأ في الخادم.
+ * يُستدعى بعميل service_role على الخادم فقط، لأن دوال consume_rate_limit
+ * وcheck_rate_limit مسحوبة الصلاحية من anon وauthenticated.
+ * عند تعذّر الاستدعاء نسمح بالطلب حتى لا يتعطّل الموقع، مع تسجيل الخطأ.
  */
 
 /** يسجّل محاولة ويعيد true إن بقيت ضمن الحدّ */
 export async function consumeRateLimit(
-  supabase: SupabaseClient<Database>,
   bucket: string,
   windowSeconds: number,
   maxHits: number,
 ): Promise<boolean> {
-  return callRateLimit('consume_rate_limit', supabase, bucket, windowSeconds, maxHits)
+  return callRateLimit('consume_rate_limit', bucket, windowSeconds, maxHits)
 }
 
 /** يفحص بلا تسجيل محاولة: true إن كان مسموحاً بالمحاولة الآن */
 export async function checkRateLimit(
-  supabase: SupabaseClient<Database>,
   bucket: string,
   windowSeconds: number,
   maxHits: number,
 ): Promise<boolean> {
-  return callRateLimit('check_rate_limit', supabase, bucket, windowSeconds, maxHits)
+  return callRateLimit('check_rate_limit', bucket, windowSeconds, maxHits)
 }
 
 async function callRateLimit(
   fn: 'consume_rate_limit' | 'check_rate_limit',
-  supabase: SupabaseClient<Database>,
   bucket: string,
   windowSeconds: number,
   maxHits: number,
 ): Promise<boolean> {
-  const { data, error } = await supabase.rpc(fn, {
+  const admin = createServiceRoleClient()
+  if (!admin) {
+    console.error('تعذّر فحص حدّ المعدّل: مفتاح الخدمة غير مضبوط')
+    return true
+  }
+
+  const { data, error } = await admin.rpc(fn, {
     p_bucket: bucket,
     p_window_seconds: windowSeconds,
     p_max_hits: maxHits,

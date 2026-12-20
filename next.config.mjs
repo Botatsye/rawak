@@ -18,34 +18,12 @@ const remotePatterns = supabaseHost
       storagePaths.map((pathname) => ({ protocol: 'https', hostname, pathname })),
     )
 
-const connectSrc = supabaseHost
-  ? `https://${supabaseHost} wss://${supabaseHost}`
-  : 'https://*.supabase.co wss://*.supabase.co'
-
-const imgSrc = supabaseHost ? `https://${supabaseHost} data: blob:` : 'https://*.supabase.co data: blob:'
-
-// 'unsafe-inline' مطلوب لـ Next.js 15 App Router بلا nonce (حفاظاً على hydration)
-const scriptSrc =
-  process.env.NODE_ENV === 'production'
-    ? "script-src 'self' 'unsafe-inline'"
-    : "script-src 'self' 'unsafe-inline' 'unsafe-eval'"
-
-const contentSecurityPolicy = [
-  "default-src 'self'",
-  `img-src 'self' ${imgSrc}`,
-  `connect-src 'self' ${connectSrc}`,
-  "font-src 'self' data:",
-  "style-src 'self' 'unsafe-inline'",
-  scriptSrc,
-  "worker-src 'self'",
-  "manifest-src 'self'",
-  "frame-ancestors 'none'",
-  "object-src 'none'",
-  "base-uri 'self'",
-  "form-action 'self'",
-].join('; ')
-
-/** @type {import('next').NextConfig} */
+/**
+ * ملاحظة: ترويسة Content-Security-Policy تُبنى ديناميكياً في src/middleware.ts
+ * بـ nonce عشوائية لكل طلب، ولا تُعرّف هنا حتى لا تتعارض الترويسات.
+ *
+ * @type {import('next').NextConfig}
+ */
 const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
@@ -73,7 +51,6 @@ const nextConfig = {
             key: 'Strict-Transport-Security',
             value: 'max-age=31536000; includeSubDomains',
           },
-          { key: 'Content-Security-Policy', value: contentSecurityPolicy },
         ],
       },
     ]

@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { Pin } from 'lucide-react'
 
@@ -13,6 +13,8 @@ import { QuotedPostCard } from '@/components/post/QuotedPostCard'
 import { ReplyModal } from '@/components/post/ReplyModal'
 import { RichText } from '@/components/post/RichText'
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge'
+import { GenderBadge } from '@/components/ui/GenderBadge'
+import { POST_COMMENTS_EVENT } from '@/lib/post-events'
 import { useSpotlight } from '@/components/ui/useSpotlight'
 import type { PostWithAuthor } from '@/lib/database.types'
 import { mediaUrls, publicMediaUrl } from '@/lib/storage'
@@ -43,10 +45,20 @@ export function PostCard({
   onDeleted,
 }: PostCardProps) {
   const [replyOpen, setReplyOpen] = useState(false)
+  const [commentsDisabled, setCommentsDisabled] = useState(Boolean(post.comments_disabled))
   const spotlightRef = useSpotlight<HTMLElement>()
   const images = mediaUrls(post.media_paths)
   const isEmptyRepost = Boolean(post.repost_of_id) && !post.body && images.length === 0
   const threadCount = post.thread_count ?? 0
+
+  useEffect(() => {
+    const handler = (event: Event) => {
+      const detail = (event as CustomEvent<{ postId: string; disabled: boolean }>).detail
+      if (detail?.postId === post.id) setCommentsDisabled(detail.disabled)
+    }
+    window.addEventListener(POST_COMMENTS_EVENT, handler)
+    return () => window.removeEventListener(POST_COMMENTS_EVENT, handler)
+  }, [post.id])
 
   return (
     <article
@@ -71,7 +83,7 @@ export function PostCard({
               {index > 0 ? '، ' : ''}
               <Link
                 href={`/profile/${reposter.username}`}
-                className="font-medium text-ink-soft transition hover:text-accent"
+                className="font-medium text-ink-soft transition hover:text-accent-text"
               >
                 {reposter.full_name}
               </Link>
@@ -83,7 +95,7 @@ export function PostCard({
           أعاد النشر{' '}
           <Link
             href={`/profile/${post.reposter.username}`}
-            className="font-medium text-ink-soft transition hover:text-accent"
+            className="font-medium text-ink-soft transition hover:text-accent-text"
           >
             {post.reposter.full_name}
           </Link>
@@ -112,6 +124,7 @@ export function PostCard({
                   {post.author.full_name}
                 </Link>
                 {post.author.is_verified ? <VerifiedBadge size="sm" /> : null}
+                <GenderBadge gender={post.author.gender} />
               </span>
               <span className="truncate text-[13px] text-ink-muted" dir="ltr">
                 @{post.author.username}
@@ -142,7 +155,7 @@ export function PostCard({
               ردّ على{' '}
               <Link
                 href={`/post/${post.parent_id}`}
-                className="text-ink-soft transition hover:text-accent"
+                className="text-ink-soft transition hover:text-accent-text"
                 dir="ltr"
               >
                 @{post.parent_author.username}
@@ -180,12 +193,21 @@ export function PostCard({
               post={post}
               replyHref={`/post/${post.id}`}
               onReply={() => setReplyOpen(true)}
+              commentsDisabled={commentsDisabled}
             />
           </div>
+          {commentsDisabled ? (
+            <p className="mt-2 text-[12px] text-ink-muted">التعليقات مغلقة على هذه التدوينة.</p>
+          ) : null}
         </div>
       </div>
 
-      <ReplyModal open={replyOpen} onClose={() => setReplyOpen(false)} post={post} />
+      <ReplyModal
+        open={replyOpen}
+        onClose={() => setReplyOpen(false)}
+        post={post}
+        commentsDisabled={commentsDisabled}
+      />
     </article>
   )
 }

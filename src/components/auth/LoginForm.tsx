@@ -25,7 +25,7 @@ export function LoginForm({ nextPath = '/' }: { nextPath?: string }) {
       footer={
         <span>
           ليس لديك حساب؟{' '}
-          <Link href="/register" className="text-accent transition hover:underline">
+          <Link href="/register" className="text-accent-text transition hover:underline">
             أنشئ حساباً جديداً
           </Link>
         </span>
@@ -51,14 +51,17 @@ export function LoginForm({ nextPath = '/' }: { nextPath?: string }) {
             type="text"
             autoComplete="username"
             required
-            maxLength={24}
+            maxLength={30}
             placeholder="username"
             dir="ltr"
             className="field"
             aria-invalid={Boolean(fieldErrors.username)}
+            aria-describedby={fieldErrors.username ? 'login-username-error' : undefined}
           />
           {fieldErrors.username ? (
-            <p className="text-[12px] text-crimson">{fieldErrors.username}</p>
+            <p id="login-username-error" role="alert" className="text-[12px] text-crimson">
+              {fieldErrors.username}
+            </p>
           ) : null}
         </div>
 
@@ -77,6 +80,7 @@ export function LoginForm({ nextPath = '/' }: { nextPath?: string }) {
               placeholder="••••••••"
               className="field ps-10"
               aria-invalid={Boolean(fieldErrors.password)}
+              aria-describedby={fieldErrors.password ? 'login-password-error' : undefined}
             />
             <button
               type="button"
@@ -92,7 +96,9 @@ export function LoginForm({ nextPath = '/' }: { nextPath?: string }) {
             </button>
           </div>
           {fieldErrors.password ? (
-            <p className="text-[12px] text-crimson">{fieldErrors.password}</p>
+            <p id="login-password-error" role="alert" className="text-[12px] text-crimson">
+              {fieldErrors.password}
+            </p>
           ) : null}
         </div>
 

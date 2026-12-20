@@ -42,7 +42,7 @@ export async function createStoryAction(input: {
   if (!moderation.ok) return actionFail(moderation.message ?? 'القصة تخالف ميثاق رَواق.')
 
   // 12 قصة كل ساعة
-  if (!(await consumeRateLimit(supabase, `story:${user.id}`, 3600, 12))) {
+  if (!(await consumeRateLimit(`story:${user.id}`, 3600, 12))) {
     return actionFail(RATE_LIMIT_MESSAGE)
   }
 

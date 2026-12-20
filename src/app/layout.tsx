@@ -1,11 +1,15 @@
 import type { Metadata, Viewport } from 'next'
+import { headers } from 'next/headers'
 import { Amiri } from 'next/font/google'
 import localFont from 'next/font/local'
 
 import { ComposeProvider } from '@/components/layout/ComposeProvider'
 import { SessionProvider } from '@/components/layout/SessionProvider'
 import { PwaRegistrar } from '@/components/pwa/PwaRegistrar'
+import { FeatureHintsProvider } from '@/components/ui/FeatureHints'
+import { GenderOnboarding } from '@/components/ui/GenderOnboarding'
 import { ToastProvider } from '@/components/ui/Toast'
+import { SITE_URL } from '@/lib/site'
 import { getSessionUser, getUnreadCounts } from '@/lib/supabase/server'
 
 import './globals.css'
@@ -35,36 +39,31 @@ const amiri = Amiri({
   fallback: ['Times New Roman', 'serif'],
 })
 
-/** عنوان الموقع المطلق لروابط صور المشاركة */
-function resolveMetadataBase(): URL {
-  try {
-    return new URL(process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000')
-  } catch {
-    return new URL('http://localhost:3000')
-  }
-}
-
 export const metadata: Metadata = {
-  metadataBase: resolveMetadataBase(),
+  metadataBase: new URL(SITE_URL),
   title: {
-    default: 'رَواق — مساحةٌ للفكر الهادئ',
-    template: '%s | رَواق',
+    default: 'رَواق (Alrawak) — منصة تدوين وتواصل عربية',
+    template: '%s | رَواق (Alrawak)',
   },
   description:
-    'رَواق: منصة عربية للنقاش الهادئ والتدوين الفكري، بضوابط أخلاقية صارمة تحفظ كرامة المحاورين والحوار.',
+    'رَواق (Alrawak): منصة عربية للنقاش الهادئ والتدوين الفكري، بضوابط أخلاقية صارمة تحفظ كرامة المحاورين والحوار.',
+  alternates: { canonical: '/' },
   applicationName: 'رَواق',
-  keywords: ['رَواق', 'تدوين', 'نقاش', 'مجتمع عربي', 'فكر', 'حوار هادئ'],
+  keywords: ['رَواق', 'Alrawak', 'تدوين', 'نقاش', 'مجتمع عربي', 'فكر', 'حوار هادئ'],
   authors: [{ name: 'رَواق' }],
+  verification: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION
+    ? { google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION }
+    : undefined,
   openGraph: {
-    title: 'رَواق — مساحةٌ للفكر الهادئ',
+    title: 'رَواق (Alrawak) — منصة تدوين وتواصل عربية',
     description: 'منصة عربية للنقاش الهادئ والتدوين الفكري بضوابط أخلاقية صارمة.',
     type: 'website',
     locale: 'ar_AR',
-    siteName: 'رَواق',
+    siteName: 'رَواق (Alrawak)',
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'رَواق — مساحةٌ للفكر الهادئ',
+    title: 'رَواق (Alrawak) — منصة تدوين وتواصل عربية',
     description: 'منصة عربية للنقاش الهادئ والتدوين الفكري بضوابط أخلاقية صارمة.',
   },
   manifest: '/manifest.webmanifest',
@@ -91,10 +90,25 @@ export const viewport: Viewport = {
 // كل المسارات تعتمد على الجلسة والبيانات الحيّة، فتُولَّد على الخادم في كل طلب
 export const dynamic = 'force-dynamic'
 
+const JSON_LD = JSON.stringify({
+  '@context': 'https://schema.org',
+  '@type': 'WebSite',
+  name: 'رَواق',
+  alternateName: ['رواق', 'Rawaq', 'Alrawak', 'Rawak'],
+  url: SITE_URL,
+  inLanguage: 'ar',
+}).replace(/</g, '\\u003c')
+
 const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem('rawaq-theme');var l=t==='light';var r=document.documentElement;if(l){r.classList.add('light');}r.style.colorScheme=l?'light':'dark';var m=document.querySelector('meta[name="theme-color"]');if(!m){m=document.createElement('meta');m.setAttribute('name','theme-color');document.head.appendChild(m);}m.setAttribute('content',l?'#F4EFE6':'#0D0B0C');}catch(e){}})();`
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const [user, counts] = await Promise.all([getSessionUser(), getUnreadCounts()])
+  const [user, counts, headerList] = await Promise.all([
+    getSessionUser(),
+    getUnreadCounts(),
+    headers(),
+  ])
+  // nonce عشوائية لكل طلب من الـ middleware — تُمرَّر للسكربتات المضمّنة
+  const nonce = headerList.get('x-nonce') ?? undefined
 
   return (
     <html
@@ -110,7 +124,16 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         */}
         <script
           id="rawaq-theme-init"
+          nonce={nonce}
           dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }}
+        />
+
+        {/* البيانات المنظّمة: ثابتة لا تحمل مدخلات مستخدم، منقّاة من '<' */}
+        <script
+          id="rawaq-website-jsonld"
+          type="application/ld+json"
+          nonce={nonce}
+          dangerouslySetInnerHTML={{ __html: JSON_LD }}
         />
 
         {/* طبقات تجميلية فقط: لا تستقبل أي نقرة ولا تسبّب تمريراً أفقياً */}
@@ -130,7 +153,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               initialNotifications={counts.notifications}
               initialMessages={counts.messages}
             >
-              <ComposeProvider>{children}</ComposeProvider>
+              <FeatureHintsProvider
+                initialSeen={user?.seenHints ?? []}
+                signedIn={Boolean(user)}
+              >
+                <ComposeProvider>{children}</ComposeProvider>
+                <GenderOnboarding />
+              </FeatureHintsProvider>
             </SessionProvider>
           </ToastProvider>
         </div>

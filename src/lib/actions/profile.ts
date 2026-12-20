@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache'
 
 import { createClient } from '@/lib/supabase/server'
 import { screenFields } from '@/lib/moderation'
+import { isMissingSchemaError } from '@/lib/data/engagement'
 import { actionFail, actionOk, type ActionResult } from '@/lib/actions/types'
 
 /** تحديث بيانات الملف الشخصي (مع فحص أخلاقي للنص) */
@@ -93,4 +94,46 @@ export async function updateMediaPathAction(
 
   revalidatePath('/', 'layout')
   return actionOk(null, 'تم حفظ الصورة.')
+}
+
+/** تغيير اسم المستخدم عبر دالة RPC (بدون service role key) */
+export async function changeUsernameAction(
+  rawUsername: string,
+): Promise<ActionResult<{ username: string; usernameChangedAt: string | null }>> {
+  const supabase = await createClient()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  if (!user) return actionFail('يلزم تسجيل الدخول.')
+
+  const { data, error } = await supabase.rpc('change_username', {
+    p_new_username: rawUsername,
+  })
+
+  if (error) {
+    if (isMissingSchemaError(error)) {
+      return actionFail('ميزة تغيير اسم المستخدم تحتاج تطبيق sql/014_phase4_features.sql على القاعدة.')
+    }
+    const message = error.message || 'تعذّر تغيير اسم المستخدم.'
+    return actionFail(message)
+  }
+
+  const row = Array.isArray(data) ? data[0] : data
+  const username = (row?.username as string | undefined) ?? null
+  if (!username) {
+    return actionFail('تعذّر تغيير اسم المستخدم.')
+  }
+  const changedAt = (row?.username_changed_at as string | null | undefined) ?? null
+
+  try {
+    await supabase.auth.refreshSession()
+  } catch {
+    // تجاهل: التوجيه سيُحدّث الجلسة
+  }
+
+  revalidatePath('/', 'layout')
+  return actionOk(
+    { username, usernameChangedAt: changedAt },
+    'تم تغيير اسم المستخدم بنجاح.',
+  )
 }

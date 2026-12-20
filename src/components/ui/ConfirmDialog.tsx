@@ -46,14 +46,15 @@ export function ConfirmDialog({
       title={title}
       description={description}
       size="sm"
-      dismissable={!busy}
+      dismissable={!busy && !pending}
+      hideClose={busy || pending}
       footer={
         <>
           <button
             type="button"
             onClick={onCancel}
             className="btn-ghost"
-            disabled={busy}
+            disabled={busy || pending}
           >
             {cancelLabel}
           </button>

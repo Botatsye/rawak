@@ -116,7 +116,7 @@ export function MobileTopBar() {
   return (
     <div className="sticky top-0 z-30 flex items-center justify-between border-b border-line bg-canvas/95 px-4 py-2.5 backdrop-blur-md md:hidden">
       <Link href="/" aria-label="رَواق — الصفحة الرئيسية">
-        <Wordmark size={26} />
+        <Wordmark size={30} />
       </Link>
 
       <div className="flex items-center gap-2">

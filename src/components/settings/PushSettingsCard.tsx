@@ -191,7 +191,7 @@ export function PushSettingsCard({
   return (
     <section>
       <h2 className="flex items-center gap-2 text-[15px] font-semibold text-ink">
-        <Bell className="h-4 w-4 text-accent" strokeWidth={1.75} />
+        <Bell className="h-4 w-4 text-accent-text" strokeWidth={1.75} />
         إشعارات المتصفح
       </h2>
       <p className="mt-1 text-[12px] leading-relaxed text-ink-muted">
@@ -215,7 +215,7 @@ export function PushSettingsCard({
           <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-editorial border border-line bg-surface/55 px-3.5 py-3">
             <div className="flex items-center gap-2 text-[12px] leading-relaxed text-ink-soft">
               {subscribed ? (
-                <Bell className="h-4 w-4 shrink-0 text-accent" strokeWidth={1.75} />
+                <Bell className="h-4 w-4 shrink-0 text-accent-text" strokeWidth={1.75} />
               ) : (
                 <BellOff className="h-4 w-4 shrink-0 text-ink-faint" strokeWidth={1.75} />
               )}

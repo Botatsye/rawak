@@ -6,7 +6,7 @@ import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { usernameToAuthEmail } from '@/lib/auth-identity'
 import { screenFields, screenText } from '@/lib/moderation'
-import { isValidUsername, normalizeUsername, safeRedirectPath } from '@/lib/utils'
+import { isValidLoginUsername, isValidUsername, normalizeUsername, safeRedirectPath } from '@/lib/utils'
 import { actionFail, actionOk, type ActionResult } from '@/lib/actions/types'
 import {
   checkRateLimit,
@@ -88,6 +88,8 @@ export async function registerAction(
   const password = String(formData.get('password') ?? '')
   const passwordConfirm = String(formData.get('password_confirm') ?? '')
   const charterAccepted = formData.get('charter') === 'on' || formData.get('charter') === 'true'
+  const genderRaw = String(formData.get('gender') ?? '').trim().toLowerCase()
+  const gender = genderRaw === 'male' || genderRaw === 'female' ? genderRaw : ''
 
   const fieldErrors: Record<string, string> = {}
 
@@ -111,6 +113,10 @@ export async function registerAction(
     fieldErrors.charter = CHARTER_REQUIRED
   }
 
+  if (gender !== 'male' && gender !== 'female') {
+    fieldErrors.gender = 'يجب اختيار الجنس: ذكر أو أنثى.'
+  }
+
   if (Object.keys(fieldErrors).length > 0) {
     return actionFail('يرجى تصحيح الحقول المبيّنة أدناه.', fieldErrors)
   }
@@ -128,7 +134,7 @@ export async function registerAction(
 
   // حدّ معدّل للتسجيل: 5 محاولات لكل (عنوان، اسم) في 10 دقائق
   const ip = await clientIp()
-  if (!(await consumeRateLimit(supabase, `register:${ip}:${username}`, 600, 5))) {
+  if (!(await consumeRateLimit(`register:${ip}:${username}`, 600, 5))) {
     return actionFail(RATE_LIMIT_MESSAGE)
   }
 
@@ -139,6 +145,7 @@ export async function registerAction(
       data: {
         username,
         full_name: fullName,
+        gender,
         charter_accepted: 'true',
       },
     },
@@ -197,7 +204,7 @@ export async function loginAction(
   const username = normalizeUsername(rawUsername)
 
   // رسالة واحدة موحّدة حتى لا نكشف أي اسم مستخدم موجود
-  if (!isValidUsername(username)) {
+  if (!isValidLoginUsername(username)) {
     return actionFail(INVALID_CREDENTIALS, { username: INVALID_CREDENTIALS })
   }
 
@@ -213,8 +220,8 @@ export async function loginAction(
   const ipBucket = `login-ip:${ip}`
 
   const [allowedForName, allowedForIp] = await Promise.all([
-    checkRateLimit(supabase, failBucket, 600, 5),
-    checkRateLimit(supabase, ipBucket, 600, 25),
+    checkRateLimit(failBucket, 600, 5),
+    checkRateLimit(ipBucket, 600, 25),
   ])
 
   if (!allowedForName || !allowedForIp) {
@@ -247,8 +254,8 @@ export async function loginAction(
 
     // كلمة مرور خاطئة: تُسجَّل المحاولة في الحدّين
     await Promise.all([
-      consumeRateLimit(supabase, failBucket, 600, 5),
-      consumeRateLimit(supabase, ipBucket, 600, 25),
+      consumeRateLimit(failBucket, 600, 5),
+      consumeRateLimit(ipBucket, 600, 25),
     ])
 
     return actionFail(INVALID_CREDENTIALS, { username: INVALID_CREDENTIALS })

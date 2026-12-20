@@ -30,7 +30,7 @@ export async function startConversationAction(
   }
 
   // 10 محادثات جديدة كل ساعة
-  if (!(await consumeRateLimit(supabase, `conversation:${user.id}`, 3600, 10))) {
+  if (!(await consumeRateLimit(`conversation:${user.id}`, 3600, 10))) {
     return actionFail(RATE_LIMIT_MESSAGE)
   }
 
@@ -67,7 +67,7 @@ export async function sendMessageAction(
   }
 
   // 30 رسالة كل دقيقة
-  if (!(await consumeRateLimit(supabase, `message:${user.id}`, 60, 30))) {
+  if (!(await consumeRateLimit(`message:${user.id}`, 60, 30))) {
     return actionFail(RATE_LIMIT_MESSAGE)
   }
 

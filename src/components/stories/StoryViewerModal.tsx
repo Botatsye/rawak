@@ -2,12 +2,13 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import { ChevronLeft, ChevronRight, Eye, Loader2, Send, Trash2, X } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Eye, Flag, Loader2, Send, Trash2, X } from 'lucide-react'
 
 import { Avatar } from '@/components/ui/Avatar'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge'
 import { useToast } from '@/components/ui/Toast'
+import { ReportModal } from '@/components/post/ReportModal'
 import type { StoryGroup } from '@/lib/data/stories'
 import {
   deleteStoryAction,
@@ -19,7 +20,7 @@ import {
 import { publicMediaUrl } from '@/lib/storage'
 import { cn, formatRelativeTime } from '@/lib/utils'
 
-const STORY_DURATION = 6000
+const STORY_DURATION = 5000
 
 const QUICK_REPLIES = ['أحسنت', 'جميل', 'شكراً']
 
@@ -54,12 +55,15 @@ export function StoryViewerModal({
   const [deleting, setDeleting] = useState(false)
   const [reply, setReply] = useState('')
   const [replying, setReplying] = useState(false)
+  const [loadedStoryId, setLoadedStoryId] = useState<string | null>(null)
+  const [reportOpen, setReportOpen] = useState(false)
 
   const progressRef = useRef(0)
   const advanceRef = useRef<() => void>(() => {})
 
   const group = groups[groupIndex] ?? null
   const story = group?.stories[storyIndex] ?? null
+  const mediaReady = Boolean(story && loadedStoryId === story.id)
   const isOwner = Boolean(viewerId && group && group.user.id === viewerId)
   const authorHref = group ? `/profile/${group.user.username}` : '/'
 
@@ -119,6 +123,7 @@ export function StoryViewerModal({
     setProgress(0)
     progressRef.current = 0
     setPaused(false)
+    setReportOpen(false)
     resetViewers()
     setReply('')
   }, [open, initialGroupIndex, resetViewers])
@@ -135,7 +140,7 @@ export function StoryViewerModal({
 
   // مؤقّت التقدّم — يتوقف عند الضغط المطوّل ويستأنف من الموضع نفسه
   useEffect(() => {
-    if (!open || !story || paused) return
+    if (!open || !story || paused || viewersOpen || reportOpen || !mediaReady) return
 
     let frame = 0
     const startProgress = progressRef.current
@@ -154,7 +159,7 @@ export function StoryViewerModal({
 
     frame = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(frame)
-  }, [open, story, paused, groupIndex, storyIndex])
+  }, [open, story, paused, viewersOpen, reportOpen, mediaReady, groupIndex, storyIndex])
 
   // لوحة المفاتيح: الأسهم في RTL + Escape
   useEffect(() => {
@@ -252,23 +257,23 @@ export function StoryViewerModal({
       aria-label={`قصة ${group.user.full_name}`}
     >
       <div className="relative flex h-full w-full max-w-[430px] flex-col overflow-hidden bg-black sm:h-[92vh] sm:rounded-xl">
-        {/* شريط التقدّم */}
-        <div className="absolute inset-x-0 top-0 z-20 flex gap-1 px-2 pt-2" dir="ltr">
-          {group.stories.map((entry, index) => (
-            <span key={entry.id} className="h-[3px] flex-1 overflow-hidden rounded-full bg-[rgba(245,240,235,0.25)]">
-              <span
-                className="block h-full rounded-full bg-[#F5F0EB] transition-[width] duration-100 ease-linear"
-                style={{
-                  width:
-                    index < storyIndex ? '100%' : index === storyIndex ? `${progress * 100}%` : '0%',
-                }}
-              />
-            </span>
-          ))}
+        {/* شريط التقدّم: يمتلئ من اليمين إلى اليسار في RTL عبر transform */}
+        <div className="absolute inset-x-0 top-0 z-20 flex gap-1 px-2 pt-2">
+          {group.stories.map((entry, index) => {
+            const fill = index < storyIndex ? 1 : index === storyIndex ? progress : 0
+            return (
+              <span key={entry.id} className="h-[3px] flex-1 overflow-hidden rounded-full bg-[rgba(245,240,235,0.25)]">
+                <span
+                  className="block h-full origin-right rounded-full bg-[#F5F0EB] will-change-transform"
+                  style={{ transform: `scaleX(${fill})` }}
+                />
+              </span>
+            )
+          })}
         </div>
 
         {/* رأس العارض */}
-        <div className="absolute inset-x-0 top-5 z-20 flex items-center justify-between gap-3 bg-gradient-to-b from-black/65 to-transparent px-3 py-2">
+        <div className="absolute inset-x-0 top-0 z-20 flex items-center justify-between gap-3 bg-gradient-to-b from-black/65 to-transparent px-3 pb-2 pt-[max(1.25rem,env(safe-area-inset-top))]">
           <div className="flex min-w-0 items-center gap-2.5">
             <Link href={authorHref} onClick={onClose}>
               <Avatar
@@ -294,29 +299,47 @@ export function StoryViewerModal({
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="إغلاق القصص"
-            className="flex h-9 w-9 items-center justify-center rounded-full text-white/85 transition hover:bg-white/10 hover:text-white"
-          >
-            <X className="h-5 w-5" strokeWidth={2} />
-          </button>
+          <div className="flex items-center gap-1">
+            {!isOwner ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setPaused(true)
+                  setReportOpen(true)
+                }}
+                aria-label="الإبلاغ عن القصة"
+                className="flex h-11 w-11 items-center justify-center rounded-full text-white/85 transition hover:bg-white/10 hover:text-white"
+              >
+                <Flag className="h-4 w-4" strokeWidth={1.75} />
+              </button>
+            ) : null}
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="إغلاق القصص"
+              className="flex h-9 w-9 items-center justify-center rounded-full text-white/85 transition hover:bg-white/10 hover:text-white"
+            >
+              <X className="h-5 w-5" strokeWidth={2} />
+            </button>
+          </div>
         </div>
 
         {/* الصورة */}
-        <div
-          className="relative flex-1 select-none overflow-hidden"
-          onPointerDown={() => setPaused(true)}
-          onPointerUp={() => setPaused(false)}
-          onPointerLeave={() => setPaused(false)}
-        >
+        <div className="relative flex-1 select-none overflow-hidden">
+          {!mediaReady ? (
+            <div className="absolute inset-0 z-10 flex items-center justify-center " aria-hidden="true">
+              <Loader2 className="h-6 w-6 animate-spin text-white/70" strokeWidth={2} />
+            </div>
+          ) : null}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
+            key={story.id}
             src={story.mediaUrl ?? ''}
             alt={group.user.full_name}
             className="h-full w-full object-contain"
             draggable={false}
+            onLoad={() => setLoadedStoryId(story.id)}
+            onError={() => setLoadedStoryId(story.id)}
           />
 
           {story.caption ? (
@@ -329,14 +352,22 @@ export function StoryViewerModal({
           <button
             type="button"
             onClick={advance}
+            onPointerDown={() => setPaused(true)}
+            onPointerUp={() => setPaused(false)}
+            onPointerCancel={() => setPaused(false)}
+            onPointerLeave={() => setPaused(false)}
             aria-label="القصة التالية"
-            className="absolute inset-y-0 left-0 w-1/3 cursor-pointer"
+            className="absolute inset-y-0 left-0 z-10 w-1/3 cursor-pointer touch-none"
           />
           <button
             type="button"
             onClick={previous}
+            onPointerDown={() => setPaused(true)}
+            onPointerUp={() => setPaused(false)}
+            onPointerCancel={() => setPaused(false)}
+            onPointerLeave={() => setPaused(false)}
             aria-label="القصة السابقة"
-            className="absolute inset-y-0 right-0 w-1/3 cursor-pointer"
+            className="absolute inset-y-0 right-0 z-10 w-1/3 cursor-pointer touch-none"
           />
 
           <span className="pointer-events-none absolute inset-y-0 left-1/2 hidden -translate-x-1/2 items-center md:flex">
@@ -348,13 +379,13 @@ export function StoryViewerModal({
         </div>
 
         {/* أسفل العارض */}
-        <div className="absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/80 to-transparent px-3 pb-3 pt-8">
+        <div className="absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/80 to-transparent px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-8">
           {isOwner ? (
             <div className="flex items-center justify-between gap-2">
               <button
                 type="button"
                 onClick={() => void openViewers()}
-                className="flex items-center gap-1.5 rounded-full bg-white/12 px-3 py-2 text-[12px] text-white transition hover:bg-white/20"
+                className="flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-2 text-[12px] text-white transition hover:bg-white/20"
               >
                 <Eye className="h-4 w-4" strokeWidth={1.75} />
                 المشاهدون
@@ -365,7 +396,7 @@ export function StoryViewerModal({
                   setPaused(true)
                   setConfirmDelete(true)
                 }}
-                className="flex items-center gap-1.5 rounded-full bg-white/12 px-3 py-2 text-[12px] text-white transition hover:bg-crimson/30"
+                className="flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-2 text-[12px] text-white transition hover:bg-crimson/30"
               >
                 <Trash2 className="h-4 w-4" strokeWidth={1.75} />
                 حذف القصة
@@ -379,7 +410,7 @@ export function StoryViewerModal({
                     key={quick}
                     type="button"
                     onClick={() => void sendReply(quick)}
-                    className="rounded-full bg-white/12 px-3 py-1 text-[12px] text-white transition hover:bg-white/20"
+                    className="rounded-full bg-white/10 px-3 py-1 text-[12px] text-white transition hover:bg-white/20"
                   >
                     {quick}
                   </button>
@@ -397,6 +428,7 @@ export function StoryViewerModal({
                     }
                   }}
                   maxLength={2000}
+                  dir="auto"
                   placeholder="أرسل رداً سريعاً…"
                   aria-label="رد سريع على القصة"
                   className="h-10 flex-1 rounded-full border border-white/20 bg-white/10 px-4 text-[13px] text-white placeholder:text-white/55 focus:border-white/40 focus:outline-none"
@@ -406,7 +438,7 @@ export function StoryViewerModal({
                   onClick={() => void sendReply(reply)}
                   disabled={!reply.trim() || replying}
                   aria-label="إرسال الرد"
-                  className="flex h-10 w-10 items-center justify-center rounded-full bg-accent text-[rgb(var(--text-on-accent))] shadow-[inset_0_1px_0_var(--bevel-top)] disabled:opacity-50"
+                  className="flex h-11 w-11 items-center justify-center rounded-full bg-accent text-[rgb(var(--text-on-accent))] shadow-[inset_0_1px_0_var(--bevel-top)] disabled:opacity-50"
                 >
                   {replying ? (
                     <Loader2 className="h-4 w-4 animate-spin" strokeWidth={2} />
@@ -432,7 +464,7 @@ export function StoryViewerModal({
                 type="button"
                 onClick={closeViewers}
                 aria-label="إغلاق المشاهدين"
-                className="text-white/70 transition hover:text-white"
+                className="flex h-11 w-11 items-center justify-center rounded-full text-white/70 transition hover:bg-white/10 hover:text-white"
               >
                 <X className="h-4 w-4" strokeWidth={2} />
               </button>
@@ -473,6 +505,16 @@ export function StoryViewerModal({
           </div>
         ) : null}
       </div>
+
+      <ReportModal
+        open={reportOpen}
+        onClose={() => {
+          setReportOpen(false)
+          setPaused(false)
+        }}
+        storyId={story.id}
+        targetName={group.user.full_name}
+      />
 
       <ConfirmDialog
         open={confirmDelete}

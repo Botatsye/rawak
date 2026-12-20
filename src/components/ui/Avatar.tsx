@@ -58,7 +58,7 @@ export function Avatar({ src, name, size = 44, className }: AvatarProps) {
         )
       ) : (
         <span
-          className="select-none font-semibold tracking-tight text-accent"
+          className="select-none font-semibold text-accent-text"
           style={{ fontSize: Math.max(11, Math.round(size * 0.36)) }}
           aria-hidden
         >

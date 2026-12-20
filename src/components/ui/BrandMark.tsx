@@ -58,7 +58,7 @@ export function Wordmark({
     <span className={cn('group inline-flex items-center gap-2', className)}>
       <BrandMark size={size} className="text-ink" />
       {showText ? (
-        <span className="font-display text-[1.35rem] leading-none text-ink transition-colors duration-320 group-hover:text-amber">
+        <span className="font-display text-[1.35rem] leading-snug text-ink transition-colors duration-320 group-hover:text-amber">
           رَواق
         </span>
       ) : null}

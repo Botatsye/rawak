@@ -52,6 +52,7 @@ export function normalizePost<T extends Post>(post: T): T {
     thread_root_id: post.thread_root_id ?? null,
     thread_position: post.thread_position ?? null,
     edited_at: post.edited_at ?? null,
+    comments_disabled: post.comments_disabled ?? false,
     media_paths: post.media_paths ?? [],
     hashtags: post.hashtags ?? [],
   }

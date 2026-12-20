@@ -1,7 +1,7 @@
 import { createServerClient } from '@supabase/ssr'
 import { cookies } from 'next/headers'
 
-import type { Database } from '@/lib/database.types'
+import type { Database, Gender, UserRole } from '@/lib/database.types'
 import { assertEnvReady, missingEnvVars } from '@/lib/env'
 
 /**
@@ -50,6 +50,13 @@ export async function getSessionUser(): Promise<{
   username: string
   fullName: string
   avatarPath: string | null
+  role: UserRole
+  gender: Gender | null
+  usernameChangedAt: string | null
+  seenHints: string[]
+  isSuspended: boolean
+  suspendedUntil: string | null
+  suspendReason: string | null
 } | null> {
   // لا نبني sesiones قبل ضبط المتغيرات — تُعرض صفحة الإعداد بدل الانهيار
   if (missingEnvVars().length > 0) return null
@@ -61,17 +68,24 @@ export async function getSessionUser(): Promise<{
 
   if (!user) return null
 
-  const { data: profile } = await supabase
-    .from('profiles')
-    .select('username, full_name, avatar_path')
-    .eq('id', user.id)
-    .maybeSingle()
+  const { data: accountRows } = await supabase.rpc('get_my_account_state')
+  const profile = accountRows?.[0] ?? null
+
+  const until = profile?.suspended_until ?? null
+  const active = Boolean(profile?.is_suspended) && (!until || new Date(until).getTime() > Date.now())
 
   return {
     id: user.id,
     username: profile?.username ?? '',
     fullName: profile?.full_name ?? 'مستخدم رَواق',
     avatarPath: profile?.avatar_path ?? null,
+    role: (profile?.role as UserRole | undefined) ?? 'user',
+    gender: (profile?.gender as Gender | null | undefined) ?? null,
+    usernameChangedAt: profile?.username_changed_at ?? null,
+    seenHints: Array.isArray(profile?.seen_hints) ? profile.seen_hints : [],
+    isSuspended: active,
+    suspendedUntil: until,
+    suspendReason: profile?.suspend_reason ?? null,
   }
 }
 

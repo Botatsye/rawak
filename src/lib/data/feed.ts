@@ -7,7 +7,7 @@ import {
   POST_FIELDS,
   PROFILE_FIELDS,
 } from '@/lib/data/shared'
-import { sanitizeFilterValue } from '@/lib/utils'
+
 
 export interface FeedCursor {
   score?: number | null
@@ -81,6 +81,33 @@ export async function fetchFollowingFeed(
   return { posts: withState, nextCursor }
 }
 
+/** خلاصة «مقترح لك»: زمن + تفاعل + أولوية لمن يتابعهم من تتابعهم */
+export async function fetchSuggestedFeed(
+  limit = 20,
+  cursor: FeedCursor = {},
+): Promise<FeedResult> {
+  const supabase = await createClient()
+  const { data, error } = await supabase.rpc('get_suggested_feed', {
+    p_limit: limit,
+    p_cursor_score: cursor.score ?? null,
+    p_cursor_created: cursor.createdAt ?? null,
+    p_cursor_id: cursor.id ?? null,
+  })
+  if (error) {
+    console.error('تعذّر تحميل الخلاصة المقترحة:', error.message)
+    return { posts: [], nextCursor: null }
+  }
+  const rows = (data ?? []) as (Post & { score?: number })[]
+  const posts = await hydrateReposts(rows)
+  const withState = await attachViewerState(posts)
+  const last = rows[rows.length - 1]
+  const nextCursor =
+    rows.length === limit && last
+      ? { score: last.score ?? null, createdAt: last.created_at, id: last.id }
+      : null
+  return { posts: withState, nextCursor }
+}
+
 /** الوسوم النشطة خلال آخر سبعة أيام */
 export async function fetchTrendingHashtags(limit = 12): Promise<{ tag: string; posts_count: number }[]> {
   const supabase = await createClient()
@@ -138,60 +165,44 @@ export async function fetchHashtagPosts(
   return { posts: withState, nextCursor }
 }
 
-/** بحث في التدوينات */
-export async function searchPosts(query: string, limit = 20): Promise<PostWithAuthor[]> {
+/** بحث عربي ذكي في التدوينات (يطبّع الهمزات والتاء المربوطة في القاعدة) */
+export async function searchPosts(query: string, limit = 30): Promise<PostWithAuthor[]> {
   const trimmed = query.trim()
-  if (trimmed.length < 2) return []
-
-  const clean = sanitizeFilterValue(trimmed)
-  if (!clean) return []
-
+  if (trimmed.length < 1) return []
   const supabase = await createClient()
-  const { data, error } = await supabase
-    .from('posts')
-    .select(POST_FIELDS)
-    .ilike('body', `%${clean}%`)
-    .order('created_at', { ascending: false })
-    .limit(limit)
-
+  const { data, error } = await supabase.rpc('search_posts', { p_query: trimmed, p_limit: limit })
   if (error) {
     console.error('تعذّر البحث في التدوينات:', error.message)
     return []
   }
-
   const posts = await hydrateReposts((data ?? []) as Post[])
   return attachViewerState(posts)
 }
 
 /** بحث في الحسابات */
-export async function searchProfiles(query: string, limit = 12): Promise<Profile[]> {
+export async function searchProfiles(query: string, limit = 20): Promise<Profile[]> {
   const trimmed = query.trim()
-  if (trimmed.length < 2) return []
-
+  if (trimmed.length < 1) return []
   const supabase = await createClient()
-  const clean = sanitizeFilterValue(trimmed)
-  const pattern = `%${clean.toLowerCase()}%`
-  const namePattern = `%${clean}%`
-
-  const { data, error } = await supabase
-    .from('profiles')
-    .select(PROFILE_FIELDS)
-    .or(`username.ilike."${pattern}",full_name.ilike."${namePattern}"`)
-    .order('follower_count', { ascending: false })
-    .limit(limit)
-
+  const { data, error } = await supabase.rpc('search_profiles', { p_query: trimmed, p_limit: limit })
   if (error) {
     console.error('تعذّر البحث في الحسابات:', error.message)
     return []
   }
+  return (data ?? []) as Profile[]
+}
 
-  const results = (data ?? []) as Profile[]
-
-  // استبعاد الحسابات المحظورة في الاتجاهين
-  const blocked = await fetchBlockedProfileIds()
-  if (blocked.size === 0) return results
-
-  return results.filter((profile) => !blocked.has(profile.id))
+/** بحث مطبّع في الوسوم */
+export async function searchHashtags(query: string, limit = 20): Promise<{ tag: string; posts_count: number }[]> {
+  const trimmed = query.trim()
+  if (!trimmed) return []
+  const supabase = await createClient()
+  const { data, error } = await supabase.rpc('search_hashtags', { p_query: trimmed, p_limit: limit })
+  if (error) {
+    console.error('تعذّر البحث في الوسوم:', error.message)
+    return []
+  }
+  return (data ?? []) as { tag: string; posts_count: number }[]
 }
 
 /** معرّفات الحسابات المحظورة في الاتجاهين (للمشاهد الحالي) */

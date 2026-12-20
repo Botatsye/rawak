@@ -33,6 +33,7 @@ const FILES = [
   'sql/010_stories.sql',
   'sql/011_engagement_features.sql',
   'sql/012_realtime_and_push.sql',
+  'sql/013_phase3_moderation_search_fixes.sql',
 ]
 
 const client = new Client({

@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 
 import { PostActions } from '@/components/post/PostActions'
@@ -15,10 +15,12 @@ import { PostOverflowMenu } from '@/components/post/PostOverflowMenu'
 import { Avatar } from '@/components/ui/Avatar'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge'
+import { GenderBadge } from '@/components/ui/GenderBadge'
+import { POST_COMMENTS_EVENT } from '@/lib/post-events'
 import { useSession } from '@/components/layout/SessionProvider'
 import type { PostWithAuthor } from '@/lib/database.types'
 import { mediaUrls, publicMediaUrl } from '@/lib/storage'
-import { formatFullDate, formatRelativeTime } from '@/lib/utils'
+import { arabicPlural, formatFullDate, formatRelativeTime } from '@/lib/utils'
 
 interface ThreadViewProps {
   post: PostWithAuthor
@@ -44,8 +46,18 @@ export function ThreadView({
   const { isSignedIn } = useSession()
   const [replyOpen, setReplyOpen] = useState(false)
   const [replyCount, setReplyCount] = useState(post.reply_count)
+  const [commentsDisabled, setCommentsDisabled] = useState(Boolean(post.comments_disabled))
 
   const images = mediaUrls(post.media_paths)
+
+  useEffect(() => {
+    const handler = (event: Event) => {
+      const detail = (event as CustomEvent<{ postId: string; disabled: boolean }>).detail
+      if (detail?.postId === post.id) setCommentsDisabled(detail.disabled)
+    }
+    window.addEventListener(POST_COMMENTS_EVENT, handler)
+    return () => window.removeEventListener(POST_COMMENTS_EVENT, handler)
+  }, [post.id])
 
   return (
     <div>
@@ -87,6 +99,7 @@ export function ThreadView({
                     {post.author.full_name}
                   </span>
                   {post.author.is_verified ? <VerifiedBadge size="sm" /> : null}
+                  <GenderBadge gender={post.author.gender} />
                 </span>
                 <span className="truncate text-[13px] text-ink-muted" dir="ltr">
                   @{post.author.username}
@@ -138,6 +151,7 @@ export function ThreadView({
                 post={post}
                 replyHref={`/post/${post.id}`}
                 onReply={() => setReplyOpen(true)}
+                commentsDisabled={commentsDisabled}
               />
             </div>
           </div>
@@ -152,7 +166,8 @@ export function ThreadView({
             className="pointer-events-none absolute inset-y-2 start-[34px] w-px bg-line sm:start-[38px]"
           />
           <p className="px-4 pt-3 text-[12px] text-ink-muted sm:px-5">
-            سلسلة · {post.thread_count ?? threadParts.length + 1} أجزاء
+            سلسلة ·{' '}
+            {arabicPlural(post.thread_count ?? threadParts.length + 1, 'جزء', 'جزآن', 'أجزاء', 'جزءاً')}
           </p>
           <div className="mt-1 divide-y divide-line">
             {threadParts.map((part) => (
@@ -164,19 +179,25 @@ export function ThreadView({
 
       {/* محرّر الرد */}
       {isSignedIn ? (
-        <div className="border-b border-line px-4 py-4 sm:px-5">
-          <PostComposer
-            parentId={post.id}
-            replyToUsername={post.author.username}
-            placeholder={`ردّ على @${post.author.username}…`}
-            submitLabel="رد"
-            compact
-            onSuccess={() => {
-              setReplyCount((count) => count + 1)
-              router.refresh()
-            }}
-          />
-        </div>
+        commentsDisabled ? (
+          <div className="border-b border-line px-4 py-4 sm:px-5">
+            <p className="text-[13px] text-ink-muted">التعليقات مغلقة على هذه التدوينة.</p>
+          </div>
+        ) : (
+          <div className="border-b border-line px-4 py-4 sm:px-5">
+            <PostComposer
+              parentId={post.id}
+              replyToUsername={post.author.username}
+              placeholder={`ردّ على @${post.author.username}…`}
+              submitLabel="رد"
+              compact
+              onSuccess={() => {
+                setReplyCount((count) => count + 1)
+                router.refresh()
+              }}
+            />
+          </div>
+        )
       ) : (
         <div className="border-b border-line px-4 py-4 sm:px-5">
           <p className="text-[13px] text-ink-muted">

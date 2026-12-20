@@ -87,6 +87,7 @@ export function MessagesClient({
   const typingSentAtRef = useRef(0)
 
   const listRef = useRef<HTMLUListElement>(null)
+  const menuRef = useRef<HTMLDivElement>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
   const atBottomRef = useRef(true)
   const searchTimerRef = useRef<number | null>(null)
@@ -264,6 +265,25 @@ export function MessagesClient({
       window.history.replaceState(null, '', '/messages')
     }
   }, [])
+
+  // إغلاق قائمة الأمان بالنقر خارجها أو بمفتاح Escape
+  useEffect(() => {
+    if (!menuOpen) return
+    const onPointerDown = (event: PointerEvent) => {
+      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
+        setMenuOpen(false)
+      }
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMenuOpen(false)
+    }
+    document.addEventListener('pointerdown', onPointerDown)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown)
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [menuOpen])
 
   // تعليم المحادثة كمقروءة عند فتحها، وربطها بالاشتراك المركزي لتجاهل شارة غير المقروء
   useEffect(() => {
@@ -458,7 +478,7 @@ export function MessagesClient({
   }
 
   return (
-    <div className="flex h-[calc(100vh-3.5rem)] flex-col md:h-[calc(100vh-1rem)]">
+    <div className="flex h-[calc(100dvh_-_3.5rem_-_6rem_-_env(safe-area-inset-bottom))] flex-col md:h-[calc(100dvh-1rem)]">
       <div className="flex min-h-0 flex-1">
         {/* قائمة المحادثات */}
         <aside
@@ -536,7 +556,7 @@ export function MessagesClient({
                           {conversation.last_message || 'لا توجد رسائل بعد'}
                         </span>
                         {conversation.unread_count > 0 ? (
-                          <span className="flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-accent px-1 font-mono text-[10px] font-semibold text-canvas">
+                          <span className="flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-accent px-1 font-mono text-[10px] font-semibold text-[rgb(var(--text-on-accent))]">
                             {conversation.unread_count}
                           </span>
                         ) : null}
@@ -587,7 +607,7 @@ export function MessagesClient({
                     <span className="flex min-w-0 items-center gap-1.5">
                       <Link
                         href={`/profile/${active.other_username}`}
-                        className="truncate text-[14px] font-semibold text-ink hover:text-accent"
+                        className="truncate text-[14px] font-semibold text-ink hover:text-accent-text"
                       >
                         {active.other_full_name}
                       </Link>
@@ -599,7 +619,7 @@ export function MessagesClient({
                   </div>
                 </div>
 
-                <div className="relative">
+                <div ref={menuRef} className="relative">
                   <button
                     type="button"
                     onClick={() => setMenuOpen((value) => !value)}
@@ -668,11 +688,11 @@ export function MessagesClient({
                             className={cn(
                               'max-w-[78%] border px-3.5 py-2.5 shadow-[0_1px_0_rgba(245,235,214,0.03)_inset]',
                               mine
-                                ? 'rounded-[16px] rounded-ss-[4px] border-accent/35 bg-[linear-gradient(180deg,rgba(16,185,129,0.22),rgba(6,182,212,0.14))] text-ink'
+                                ? 'rounded-[16px] rounded-ss-[4px] border-accent/30 bg-accent/10 text-ink'
                                 : 'rounded-[16px] rounded-se-[4px] border-line bg-surface text-ink-soft',
                             )}
                           >
-                            <p className="whitespace-pre-wrap text-[13px] leading-[1.85]" dir="auto">
+                            <p className="whitespace-pre-wrap break-words text-[13px] leading-[1.85]" dir="auto">
                               {message.body}
                             </p>
                             <span className="mt-1 flex items-center gap-1.5 text-[10px] tabular-nums text-ink-faint">
@@ -682,7 +702,7 @@ export function MessagesClient({
                               ) : mine ? (
                                 <span
                                   className={cn(
-                                    message.read_at ? 'text-accent' : 'text-ink-faint',
+                                    message.read_at ? 'text-accent-text' : 'text-ink-faint',
                                   )}
                                 >
                                   {message.read_at ? 'قُرئت' : 'أُرسلت'}
@@ -704,7 +724,7 @@ export function MessagesClient({
                       atBottomRef.current = true
                       scrollToBottom('smooth')
                     }}
-                    className="sticky bottom-2 mx-auto block rounded-full border border-accent/40 bg-canvas/95 px-3 py-1.5 text-[12px] text-accent shadow-lg animate-pop-in ease-spring"
+                    className="sticky bottom-2 mx-auto block rounded-full border border-accent/40 bg-canvas/95 px-3 py-1.5 text-[12px] text-accent-text shadow-lg animate-pop-in ease-spring"
                   >
                     رسائل جديدة
                   </button>
@@ -733,6 +753,7 @@ export function MessagesClient({
                     }}
                     rows={1}
                     maxLength={MESSAGE_LIMIT}
+                    dir="auto"
                     placeholder="اكتب رسالة خاصة…"
                     aria-label="نص الرسالة"
                     className="field max-h-32 min-h-[42px] resize-none py-2.5"
@@ -800,7 +821,7 @@ export function MessagesClient({
                   <span className="flex min-w-0 items-center gap-1.5">
                     <Link
                       href={`/profile/${candidate.username}`}
-                      className="truncate text-[13px] font-medium text-ink hover:text-accent"
+                      className="truncate text-[13px] font-medium text-ink hover:text-accent-text"
                     >
                       {candidate.full_name}
                     </Link>

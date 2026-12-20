@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { useSlidingPill } from '@/components/ui/useSlidingPill'
 import { cn } from '@/lib/utils'
 
-export type FeedMode = 'for_you' | 'following'
+export type FeedMode = 'for_you' | 'following' | 'suggested'
 
 interface FeedTabsProps {
   mode: FeedMode
@@ -25,7 +25,7 @@ export function FeedTabs({ mode, followingCount = 0 }: FeedTabsProps) {
     if (next === 'for_you') {
       params.delete('tab')
     } else {
-      params.set('tab', 'following')
+      params.set('tab', next)
     }
     const query = params.toString()
     // التنقل يتم عند وصول رد الخادم؛ إذا تأخّر الرد يبقى التبويب الحالي ظاهراً
@@ -42,7 +42,7 @@ export function FeedTabs({ mode, followingCount = 0 }: FeedTabsProps) {
     )
 
   return (
-    <div className="sticky top-0 z-20 border-b border-line bg-canvas/92 backdrop-blur-md">
+    <div className="sticky top-0 z-20 border-b border-line bg-canvas/95 backdrop-blur-md">
       <div ref={containerRef} className="relative flex items-stretch gap-1 px-2">
         {box ? (
           <span
@@ -76,6 +76,15 @@ export function FeedTabs({ mode, followingCount = 0 }: FeedTabsProps) {
               {followingCount}
             </span>
           ) : null}
+        </button>
+        <button
+          type="button"
+          onClick={() => switchTo('suggested')}
+          aria-current={mode === 'suggested' ? 'page' : undefined}
+          data-pill-active={mode === 'suggested' ? 'true' : undefined}
+          className={tabClass(mode === 'suggested')}
+        >
+          مقترح لك
         </button>
       </div>
     </div>

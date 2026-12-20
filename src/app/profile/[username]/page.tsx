@@ -78,6 +78,7 @@ export default async function ProfilePage({
   // حالة الحظر بين الطرفين (تُقرأ عبر دالة آمنة تتجاوز RLS).
   // إن غيّر الطرف الآخر الحظر، لا نكشفه: نعرض حالة محايدة موحّدة.
   let blockedByViewer = false
+  let mutedByViewer = false
 
   if (viewerId) {
     const { data: blocked } = await supabase.rpc('is_blocked_between', {
@@ -87,13 +88,21 @@ export default async function ProfilePage({
 
     if (blocked) {
       const { data: blocks } = await supabase
-        .from('blocks')
+        .from('user_blocks')
         .select('blocker_id, blocked_id')
         .eq('blocker_id', viewerId)
         .eq('blocked_id', profile.id)
 
       blockedByViewer = (blocks ?? []).length > 0
     }
+
+    const { data: mute } = await supabase
+      .from('user_mutes')
+      .select('muted_id')
+      .eq('muter_id', viewerId)
+      .eq('muted_id', profile.id)
+      .maybeSingle()
+    mutedByViewer = Boolean(mute)
   }
 
   const blockedViewer = false
@@ -123,6 +132,7 @@ export default async function ProfilePage({
           post_count: profile.post_count,
           created_at: profile.created_at,
           dm_privacy: profile.dm_privacy,
+          gender: profile.gender,
         }}
         viewerId={viewerId}
         isFollowing={isFollowingNow}
@@ -149,6 +159,7 @@ export default async function ProfilePage({
         pinnedPost={pinnedPost}
         blockedByViewer={blockedByViewer}
         blockedViewer={blockedViewer}
+        mutedByViewer={mutedByViewer}
       />
     </AppShell>
   )

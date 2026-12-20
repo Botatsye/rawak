@@ -11,10 +11,11 @@ interface ReplyModalProps {
   open: boolean
   onClose: () => void
   post: PostWithAuthor
+  commentsDisabled?: boolean
 }
 
 /** نافذة الرد السريع على تدوينة */
-export function ReplyModal({ open, onClose, post }: ReplyModalProps) {
+export function ReplyModal({ open, onClose, post, commentsDisabled = false }: ReplyModalProps) {
   const router = useRouter()
   const [created, setCreated] = useState(false)
 
@@ -30,6 +31,8 @@ export function ReplyModal({ open, onClose, post }: ReplyModalProps) {
     >
       {created ? (
         <p className="py-6 text-center text-sm text-ink-muted">تم إرسال ردّك.</p>
+      ) : commentsDisabled ? (
+        <p className="py-6 text-center text-sm text-ink-muted">التعليقات مغلقة على هذه التدوينة.</p>
       ) : (
         <PostComposer
           parentId={post.id}

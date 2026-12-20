@@ -7,7 +7,7 @@ import { FeedTabs } from '@/components/feed/FeedTabs'
 import { PostComposer } from '@/components/post/PostComposer'
 import { StoriesBar } from '@/components/stories/StoriesBar'
 import { EmptyState } from '@/components/ui/EmptyState'
-import { fetchFollowingFeed, fetchForYouFeed } from '@/lib/data/feed'
+import { fetchFollowingFeed, fetchForYouFeed, fetchSuggestedFeed } from '@/lib/data/feed'
 import { fetchActiveStories, type StoryAuthor } from '@/lib/data/stories'
 import { createClient, getCurrentUser } from '@/lib/supabase/server'
 import type { PostWithAuthor } from '@/lib/database.types'
@@ -20,7 +20,7 @@ export default async function HomePage({
   searchParams: Promise<{ tab?: string }>
 }) {
   const { tab } = await searchParams
-  const mode = tab === 'following' ? 'following' : 'for_you'
+  const mode = tab === 'following' ? 'following' : tab === 'suggested' ? 'suggested' : 'for_you'
 
   const user = await getCurrentUser()
 
@@ -30,6 +30,10 @@ export default async function HomePage({
 
   if (mode === 'following' && user) {
     const result = await fetchFollowingFeed(15)
+    posts = result.posts
+    cursor = result.nextCursor
+  } else if (mode === 'suggested') {
+    const result = await fetchSuggestedFeed(15)
     posts = result.posts
     cursor = result.nextCursor
   } else {

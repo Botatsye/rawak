@@ -1,17 +1,19 @@
 'use client'
 
-import { useState, useTransition } from 'react'
+import { useEffect, useState, useTransition } from 'react'
 import Link from 'next/link'
-import { Check, LogOut, ScrollText, ShieldAlert, Users } from 'lucide-react'
+import { AtSign, Check, LogOut, RotateCcw, ScrollText, ShieldAlert, ShieldCheck, Users, VolumeX } from 'lucide-react'
 
 import { InstallPwaBanner } from '@/components/pwa/InstallPwaBanner'
 import { PushSettingsCard } from '@/components/settings/PushSettingsCard'
 import { Avatar } from '@/components/ui/Avatar'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { useToast } from '@/components/ui/Toast'
+import { FeatureHint, useFeatureHints } from '@/components/ui/FeatureHints'
 import { signOutAction } from '@/lib/actions/auth'
 import { unblockUserAction } from '@/lib/actions/moderation'
-import { updateDmPrivacyAction } from '@/lib/actions/profile'
+import { unmuteUserAction } from '@/lib/actions/relations'
+import { changeUsernameAction, updateDmPrivacyAction } from '@/lib/actions/profile'
 import { publicMediaUrl } from '@/lib/storage'
 import type { PushPreferences } from '@/lib/push/types'
 import { cn } from '@/lib/utils'
@@ -26,9 +28,14 @@ export interface BlockedUser {
 interface SettingsPanelProps {
   dmPrivacy: 'following_only' | 'everyone' | 'closed'
   blockedUsers: BlockedUser[]
+  mutedUsers?: BlockedUser[]
+  isStaff?: boolean
   pushPublicKey: string | null
   pushReady: boolean
   pushPreferences: PushPreferences
+  currentUsername?: string
+  usernameChangedAt?: string | null
+  isAdmin?: boolean
 }
 
 const PRIVACY_OPTIONS: {
@@ -58,15 +65,61 @@ const PRIVACY_OPTIONS: {
 export function SettingsPanel({
   dmPrivacy,
   blockedUsers,
+  mutedUsers = [],
+  isStaff = false,
   pushPublicKey,
   pushReady,
   pushPreferences,
+  currentUsername = '',
+  usernameChangedAt = null,
+  isAdmin = false,
 }: SettingsPanelProps) {
   const toast = useToast()
   const [, startTransition] = useTransition()
   const [privacy, setPrivacy] = useState(dmPrivacy)
   const [blocked, setBlocked] = useState(blockedUsers)
+  const [muted, setMuted] = useState(mutedUsers)
   const [saving, setSaving] = useState(false)
+  const [username, setUsername] = useState(currentUsername)
+  const [usernamePending, setUsernamePending] = useState(false)
+  const [usernameError, setUsernameError] = useState<string | null>(null)
+  const hints = useFeatureHints()
+
+  const [daysRemaining, setDaysRemaining] = useState<number | null>(null)
+
+  useEffect(() => {
+    if (isAdmin || !usernameChangedAt) {
+      setDaysRemaining(null)
+      return
+    }
+    const changed = new Date(usernameChangedAt).getTime()
+    const remaining = Math.ceil((changed + 14 * 24 * 60 * 60 * 1000 - Date.now()) / (24 * 60 * 60 * 1000))
+    setDaysRemaining(remaining > 0 ? remaining : null)
+  }, [usernameChangedAt, isAdmin])
+
+  const handleChangeUsername = async () => {
+    setUsernameError(null)
+    if (!username.trim() || username.trim() === currentUsername) {
+      setUsernameError('أدخل اسماً مختلفاً عن الحالي.')
+      return
+    }
+    setUsernamePending(true)
+    try {
+      const result = await changeUsernameAction(username.trim())
+      if (!result.ok) {
+        setUsernameError(result.error)
+        toast(result.error, 'error')
+        return
+      }
+      toast(result.message ?? 'تم تغيير اسم المستخدم.', 'success')
+      const next = result.data.username
+      setUsername(next)
+      // توجيه للملف الشخصي الجديد
+      window.location.href = `/profile/${next}`
+    } finally {
+      setUsernamePending(false)
+    }
+  }
 
   const choosePrivacy = (value: 'following_only' | 'everyone' | 'closed') => {
     const previous = privacy
@@ -98,6 +151,16 @@ export function SettingsPanel({
     toast(result.message ?? 'تم رفع الحظر.', 'success')
   }
 
+  const unmute = async (user: BlockedUser) => {
+    const result = await unmuteUserAction(user.id)
+    if (!result.ok) {
+      toast(result.error, 'error')
+      return
+    }
+    setMuted((previous) => previous.filter((entry) => entry.id !== user.id))
+    toast(result.message ?? 'تم إلغاء الكتم.', 'success')
+  }
+
   return (
     <div className="space-y-8 px-4 py-6 sm:px-5">
       <InstallPwaBanner />
@@ -108,10 +171,74 @@ export function SettingsPanel({
         initialPreferences={pushPreferences}
       />
 
+      {/* اسم المستخدم */}
+      <section>
+        <h2 className="flex items-center gap-2 text-[15px] font-semibold text-ink">
+          <AtSign className="h-4 w-4 text-accent-text" strokeWidth={1.75} />
+          اسم المستخدم
+        </h2>
+        <p className="mt-1 text-[12px] leading-relaxed text-ink-muted">
+          يمكنك تغيير اسم المستخدم مرة كل 14 يوماً. تغيير الاسم يغيّر رابط ملفك الشخصي واسم الدخول.
+        </p>
+
+        <FeatureHint
+          id="username_change_v1"
+          title="تغيير اسم المستخدم"
+          description="يمكنك تغيير اسمك (مع فترة انتظار 14 يوماً)."
+        >
+          <div className="mt-3 space-y-2">
+            <div className="flex items-center gap-2">
+              <input
+                id="settings-username"
+                value={username}
+                onChange={(event) => setUsername(event.target.value)}
+                dir="ltr"
+                className="field flex-1"
+                placeholder="username"
+                aria-label="اسم المستخدم"
+                aria-invalid={Boolean(usernameError)}
+                aria-describedby={usernameError ? 'settings-username-error' : undefined}
+                disabled={usernamePending}
+              />
+              <button
+                type="button"
+                onClick={() => void handleChangeUsername()}
+                disabled={usernamePending || daysRemaining !== null}
+                className="btn-primary"
+              >
+                {usernamePending ? 'جارٍ…' : 'تغيير'}
+              </button>
+            </div>
+            {daysRemaining !== null ? (
+              <p className="text-[12px] text-ink-muted">
+                يمكنك تغيير اسم المستخدم بعد {daysRemaining} يوماً.
+              </p>
+            ) : null}
+            {usernameError ? (
+              <p id="settings-username-error" role="alert" className="text-[12px] text-crimson">
+                {usernameError}
+              </p>
+            ) : null}
+          </div>
+        </FeatureHint>
+      </section>
+
+      {/* إعادة عرض تلميحات الاستخدام */}
+      <section>
+        <button
+          type="button"
+          onClick={() => void hints.resetHints()}
+          className="btn-ghost"
+        >
+          <RotateCcw className="h-4 w-4" strokeWidth={1.75} />
+          إعادة عرض تلميحات الاستخدام
+        </button>
+      </section>
+
       {/* خصوصية الرسائل الخاصة */}
       <section>
         <h2 className="flex items-center gap-2 text-[15px] font-semibold text-ink">
-          <ShieldAlert className="h-4 w-4 text-accent" strokeWidth={1.75} />
+          <ShieldAlert className="h-4 w-4 text-accent-text" strokeWidth={1.75} />
           خصوصية الرسائل الخاصة
         </h2>
         <p className="mt-1 text-[12px] leading-relaxed text-ink-muted">
@@ -143,7 +270,7 @@ export function SettingsPanel({
                   <span className="flex flex-wrap items-center gap-2">
                     <span className="text-[13px] font-medium text-ink">{option.label}</span>
                     {option.recommended ? (
-                      <span className="rounded-editorial border border-accent/40 px-1.5 py-0.5 text-[10px] text-accent">
+                      <span className="rounded-editorial border border-accent/40 px-1.5 py-0.5 text-[10px] text-accent-text">
                         موصى به
                       </span>
                     ) : null}
@@ -153,7 +280,7 @@ export function SettingsPanel({
                   </span>
                 </span>
                 {active ? (
-                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-accent" strokeWidth={2} />
+                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-accent-text" strokeWidth={2} />
                 ) : null}
               </label>
             )
@@ -164,7 +291,7 @@ export function SettingsPanel({
       {/* الحسابات المحظورة */}
       <section>
         <h2 className="flex items-center gap-2 text-[15px] font-semibold text-ink">
-          <Users className="h-4 w-4 text-accent" strokeWidth={1.75} />
+          <Users className="h-4 w-4 text-accent-text" strokeWidth={1.75} />
           الحسابات المحظورة
         </h2>
         <p className="mt-1 text-[12px] leading-relaxed text-ink-muted">
@@ -189,7 +316,7 @@ export function SettingsPanel({
                 <div className="min-w-0 flex-1">
                   <Link
                     href={`/profile/${user.username}`}
-                    className="block truncate text-[13px] font-medium text-ink hover:text-accent"
+                    className="block truncate text-[13px] font-medium text-ink hover:text-accent-text"
                   >
                     {user.full_name}
                   </Link>
@@ -210,10 +337,70 @@ export function SettingsPanel({
         )}
       </section>
 
+      {/* الحسابات المكتومة */}
+      <section>
+        <h2 className="flex items-center gap-2 text-[15px] font-semibold text-ink">
+          <VolumeX className="h-4 w-4 text-accent-text" strokeWidth={1.75} />
+          الحسابات المكتومة
+        </h2>
+        <p className="mt-1 text-[12px] leading-relaxed text-ink-muted">
+          الكتم يخفي تدوينات الحساب وإشعاراته عنك وحدك، من دون أن يعرف الطرف الآخر.
+        </p>
+
+        {muted.length === 0 ? (
+          <EmptyState
+            icon={VolumeX}
+            title="لا توجد حسابات مكتومة"
+            description="يمكنك كتم أي حساب من قائمة خيارات تدويناته أو من ملفه الشخصي."
+          />
+        ) : (
+          <ul className="mt-3 divide-y divide-line rounded-editorial border border-line">
+            {muted.map((user) => (
+              <li key={user.id} className="flex items-center gap-3 px-3.5 py-3">
+                <Avatar
+                  src={publicMediaUrl(user.avatar_path, 'avatars')}
+                  name={user.full_name}
+                  size={38}
+                />
+                <div className="min-w-0 flex-1">
+                  <Link
+                    href={`/profile/${user.username}`}
+                    className="block truncate text-[13px] font-medium text-ink hover:text-accent-text"
+                  >
+                    {user.full_name}
+                  </Link>
+                  <span className="block truncate text-[12px] text-ink-muted" dir="ltr">
+                    @{user.username}
+                  </span>
+                </div>
+                <button type="button" onClick={() => void unmute(user)} className="btn-ghost">
+                  إلغاء الكتم
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {isStaff ? (
+        <section>
+          <h2 className="flex items-center gap-2 text-[15px] font-semibold text-ink">
+            <ShieldCheck className="h-4 w-4 text-accent-text" strokeWidth={1.75} />
+            لوحة الإشراف
+          </h2>
+          <p className="mt-1 text-[12px] leading-relaxed text-ink-muted">
+            مراجعة البلاغات وإدارة الحسابات والمحتوى.
+          </p>
+          <Link href="/admin" className="btn-ghost mt-3">
+            فتح لوحة الإشراف
+          </Link>
+        </section>
+      ) : null}
+
       {/* الميثاق */}
       <section>
         <h2 className="flex items-center gap-2 text-[15px] font-semibold text-ink">
-          <ScrollText className="h-4 w-4 text-accent" strokeWidth={1.75} />
+          <ScrollText className="h-4 w-4 text-accent-text" strokeWidth={1.75} />
           ميثاق رَواق الأخلاقي
         </h2>
         <p className="mt-1 text-[12px] leading-relaxed text-ink-muted">

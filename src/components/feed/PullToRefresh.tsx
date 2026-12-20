@@ -85,16 +85,21 @@ export function PullToRefresh({ onRefresh, children }: PullToRefreshProps) {
 
   const active = pull > 0 || refreshing
   const ready = pull >= THRESHOLD
+  const offset = refreshing ? 40 : pull
 
   return (
     <div className="relative">
       <div
         aria-live="polite"
         className={cn(
-          'pointer-events-none flex items-center justify-center overflow-hidden text-[12px] text-ink-muted transition-[height,opacity] duration-180',
+          'pointer-events-none absolute inset-x-0 top-0 z-10 flex h-10 items-center justify-center overflow-hidden text-[12px] text-ink-muted',
           active ? 'opacity-100' : 'opacity-0',
         )}
-        style={{ height: refreshing ? 40 : pull }}
+        style={{
+          opacity: active ? 1 : 0,
+          transform: `translateY(${offset - 40}px)`,
+          transition: active && !refreshing ? 'opacity 180ms ease' : 'transform 180ms ease, opacity 180ms ease',
+        }}
       >
         <span className="inline-flex items-center gap-1.5">
           {refreshing ? (

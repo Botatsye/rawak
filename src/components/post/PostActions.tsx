@@ -12,12 +12,15 @@ import {
 } from 'lucide-react'
 
 import { GuestPrompt } from '@/components/ui/GuestPrompt'
+import { FloatingMenu } from '@/components/ui/FloatingMenu'
+import { Modal } from '@/components/ui/Modal'
 import { useToast } from '@/components/ui/Toast'
 import { useSession } from '@/components/layout/SessionProvider'
 import { QuotePostModal } from '@/components/post/QuotePostModal'
 import { toggleBookmarkAction, toggleLikeAction } from '@/lib/actions/interactions'
 import { toggleRepostAction } from '@/lib/actions/posts'
 import type { PostWithAuthor } from '@/lib/database.types'
+import { POST_COMMENTS_EVENT } from '@/lib/post-events'
 import { cn } from '@/lib/utils'
 
 interface PostActionsProps {
@@ -30,6 +33,8 @@ interface PostActionsProps {
   compact?: boolean
   /** تعطيل التفاعلات (مثال: داخل نافذة منبثقة) */
   disabled?: boolean
+  /** هل التعليقات مغلقة على هذه التدوينة؟ */
+  commentsDisabled?: boolean
 }
 
 /** سبع شرارات معيّنة الشكل تنطلق من مركز الأيقونة وتتلاشى */
@@ -73,12 +78,29 @@ function RollingNumber({ value, className }: { value: number; className?: string
  * شريط التفاعل: إعجاب، إعادة نشر، حفظ، رد، مشاركة.
  * جميع التفاعلات تُطبَّق فوراً مع تراجع تلقائي عند رفض الخادم.
  */
+function RepostItems({ reposted, onRepost, onQuote }: { reposted: boolean; onRepost: () => void; onQuote: () => void }) {
+  const cls = 'flex w-full items-center gap-2.5 rounded-editorial px-3.5 py-2.5 text-start text-[13px] text-ink-soft transition hover:bg-surface-hover hover:text-ink focus-visible:bg-surface-hover'
+  return (
+    <>
+      <button type="button" role="menuitem" onClick={onRepost} className={cls}>
+        <Repeat2 className="h-4 w-4" strokeWidth={1.75} />
+        {reposted ? 'إلغاء إعادة النشر' : 'إعادة النشر'}
+      </button>
+      <button type="button" role="menuitem" onClick={onQuote} className={cls}>
+        <Quote className="h-4 w-4" strokeWidth={1.75} />
+        اقتباس بتعليق
+      </button>
+    </>
+  )
+}
+
 export function PostActions({
   post,
   replyHref,
   onReply,
   compact = false,
   disabled = false,
+  commentsDisabled: commentsDisabledProp = false,
 }: PostActionsProps) {
   const toast = useToast()
   const { isSignedIn } = useSession()
@@ -89,29 +111,39 @@ export function PostActions({
   const [reposted, setReposted] = useState(Boolean(post.reposted_by_me))
   const [repostCount, setRepostCount] = useState(post.repost_count)
   const [bookmarked, setBookmarked] = useState(Boolean(post.bookmarked_by_me))
+  const [commentsDisabled, setCommentsDisabled] = useState(
+    commentsDisabledProp || Boolean((post as { comments_disabled?: boolean }).comments_disabled),
+  )
   const [busy, setBusy] = useState(false)
   const [guestPrompt, setGuestPrompt] = useState(false)
   const [repostMenuOpen, setRepostMenuOpen] = useState(false)
   const [quoteOpen, setQuoteOpen] = useState(false)
+  const [isMobile, setIsMobile] = useState(false)
   const repostMenuRef = useRef<HTMLDivElement>(null)
+  const repostButtonRef = useRef<HTMLButtonElement>(null)
+  const [isBursting, setIsBursting] = useState(false)
+  const burstTimerRef = useRef<number | null>(null)
 
   useEffect(() => {
-    if (!repostMenuOpen) return
-    const onClickOutside = (event: MouseEvent) => {
-      if (repostMenuRef.current && !repostMenuRef.current.contains(event.target as Node)) {
-        setRepostMenuOpen(false)
-      }
+    const media = window.matchMedia('(max-width: 767px)')
+    const sync = () => setIsMobile(media.matches)
+    sync()
+    media.addEventListener('change', sync)
+    return () => media.removeEventListener('change', sync)
+  }, [])
+
+  useEffect(() => () => {
+    if (burstTimerRef.current) window.clearTimeout(burstTimerRef.current)
+  }, [])
+
+  useEffect(() => {
+    const handler = (event: Event) => {
+      const detail = (event as CustomEvent<{ postId: string; disabled: boolean }>).detail
+      if (detail?.postId === post.id) setCommentsDisabled(detail.disabled)
     }
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setRepostMenuOpen(false)
-    }
-    document.addEventListener('mousedown', onClickOutside)
-    document.addEventListener('keydown', onKeyDown)
-    return () => {
-      document.removeEventListener('mousedown', onClickOutside)
-      document.removeEventListener('keydown', onKeyDown)
-    }
-  }, [repostMenuOpen])
+    window.addEventListener(POST_COMMENTS_EVENT, handler)
+    return () => window.removeEventListener(POST_COMMENTS_EVENT, handler)
+  }, [post.id])
 
   // نبضات بصرية لمرة واحدة عند كل تفاعل
   const [likeBurst, setLikeBurst] = useState(0)
@@ -140,6 +172,11 @@ export function PostActions({
     const previousCount = likeCount
 
     setLikeBurst((count) => count + 1)
+    if (!previousLiked) {
+      setIsBursting(true)
+      if (burstTimerRef.current) window.clearTimeout(burstTimerRef.current)
+      burstTimerRef.current = window.setTimeout(() => setIsBursting(false), 400)
+    }
     setBusy(true)
     setLiked(!previousLiked)
     setLikeCount(previousCount + (previousLiked ? -1 : 1))
@@ -230,7 +267,7 @@ export function PostActions({
   }
 
   const buttonClass = cn(
-    'sheen relative inline-flex min-h-9 min-w-9 items-center justify-center gap-1.5 rounded-editorial px-2 py-1.5',
+    'relative inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-editorial px-1.5 py-1.5 sm:min-h-9 sm:min-w-9 sm:gap-1.5 sm:px-2',
     'text-[13px] text-ink-muted transition-[color,background-color,transform] duration-180 ease-spring',
     'hover:bg-surface-hover hover:text-ink active:scale-[0.94]',
     'disabled:opacity-60 disabled:active:scale-100',
@@ -238,23 +275,39 @@ export function PostActions({
 
   return (
     <>
-      <div className={cn('flex items-center', compact ? 'gap-0.5' : 'gap-0.5 sm:gap-2')}>
+      <div className={cn('flex max-w-full items-center', compact ? 'gap-0.5' : 'gap-0.5 sm:gap-2')}>
         {replyHref ? (
-          <Link href={replyHref} className={buttonClass} aria-label="رد على التدوينة">
-            <MessageCircle className="h-4 w-4" strokeWidth={1.75} />
-            {post.reply_count > 0 ? (
-              <span className="tabular-nums">{post.reply_count}</span>
-            ) : null}
-          </Link>
+          commentsDisabled ? (
+            <span
+              className={cn(buttonClass, 'cursor-not-allowed opacity-50')}
+              aria-label="التعليقات مغلقة على هذه التدوينة"
+              title="التعليقات مغلقة على هذه التدوينة"
+            >
+              <MessageCircle className="h-4 w-4" strokeWidth={1.75} />
+              {post.reply_count > 0 ? (
+                <span className="tabular-nums">{post.reply_count}</span>
+              ) : null}
+            </span>
+          ) : (
+            <Link href={replyHref} className={buttonClass} aria-label="رد على التدوينة">
+              <MessageCircle className="h-4 w-4" strokeWidth={1.75} />
+              {post.reply_count > 0 ? (
+                <span className="tabular-nums">{post.reply_count}</span>
+              ) : null}
+            </Link>
+          )
         ) : (
           <button
             type="button"
             onClick={() => {
+              if (commentsDisabled) return
               if (!requireAuth()) return
               onReply?.()
             }}
+            disabled={commentsDisabled}
             className={buttonClass}
-            aria-label="رد على التدوينة"
+            aria-label={commentsDisabled ? 'التعليقات مغلقة على هذه التدوينة' : 'رد على التدوينة'}
+            title={commentsDisabled ? 'التعليقات مغلقة على هذه التدوينة' : undefined}
           >
             <MessageCircle className="h-4 w-4" strokeWidth={1.75} />
             {post.reply_count > 0 ? (
@@ -266,6 +319,7 @@ export function PostActions({
         {/* إعادة النشر: قائمة بخيارين، وإعادة النشر المباشرة عند الاختيار */}
         <div ref={repostMenuRef} className="relative">
           <button
+            ref={repostButtonRef}
             type="button"
             onClick={() => {
               if (disabled || busy || !requireAuth()) return
@@ -298,35 +352,26 @@ export function PostActions({
             {repostCount > 0 ? <RollingNumber value={repostCount} /> : null}
           </button>
 
-          {repostMenuOpen ? (
-            <div
-              role="menu"
-              className="surface-lift absolute bottom-full end-0 z-30 mb-1 w-48 overflow-hidden rounded-editorial py-1 shadow-xl animate-pop-in motion-reduce:animate-none"
-            >
-              <button
-                type="button"
-                role="menuitem"
-                onClick={onRepost}
-                className="flex w-full items-center gap-2.5 px-3.5 py-2 text-start text-[13px] text-ink-soft transition hover:bg-surface-hover hover:text-ink"
-              >
-                <Repeat2 className="h-4 w-4" strokeWidth={1.75} />
-                {reposted ? 'إلغاء إعادة النشر' : 'إعادة النشر'}
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  setRepostMenuOpen(false)
-                  setQuoteOpen(true)
-                }}
-                className="flex w-full items-center gap-2.5 px-3.5 py-2 text-start text-[13px] text-ink-soft transition hover:bg-surface-hover hover:text-ink"
-              >
-                <Quote className="h-4 w-4" strokeWidth={1.75} />
-                اقتباس بتعليق
-              </button>
-            </div>
-          ) : null}
         </div>
+        <FloatingMenu
+          open={repostMenuOpen && !isMobile}
+          anchorRef={repostButtonRef}
+          onClose={() => setRepostMenuOpen(false)}
+          width={200}
+          label="إعادة النشر والاقتباس"
+        >
+          <RepostItems reposted={reposted} onRepost={onRepost} onQuote={() => { setRepostMenuOpen(false); setQuoteOpen(true) }} />
+        </FloatingMenu>
+        <Modal
+          open={repostMenuOpen && isMobile}
+          onClose={() => setRepostMenuOpen(false)}
+          title="إعادة النشر والاقتباس"
+          size="md"
+        >
+          <div className="-mx-2 flex flex-col">
+            <RepostItems reposted={reposted} onRepost={onRepost} onQuote={() => { setRepostMenuOpen(false); setQuoteOpen(true) }} />
+          </div>
+        </Modal>
 
         {/* الإعجاب: انضغاط، قفزة نابضة، وانفجار شرارات هندسية */}
         <button
@@ -342,13 +387,14 @@ export function PostActions({
               key={`heart-${likeBurst}`}
               className={cn(
                 'h-4 w-4 motion-reduce:animate-none',
-                liked ? 'fill-crimson text-crimson animate-icon-pop' : '',
-                likeBurst > 0 && !liked && 'animate-icon-pop',
+                liked ? 'fill-crimson text-crimson' : '',
+                isBursting && liked && likeBurst > 0 && 'animate-icon-pop',
               )}
               strokeWidth={1.75}
             />
-            {liked && likeBurst > 0 ? (
+            {liked && isBursting && likeBurst > 0 ? (
               <span aria-hidden="true" className="pointer-events-none absolute inset-0">
+                <span className="absolute left-1/2 top-1/2 -ml-3 -mt-3 h-6 w-6 rounded-full border border-amber/70 animate-ring-out motion-reduce:hidden" />
                 {SPARKS.map((spark, index) => (
                   <span
                     key={`${likeBurst}-${index}`}

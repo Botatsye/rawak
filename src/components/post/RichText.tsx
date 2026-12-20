@@ -63,27 +63,29 @@ export function RichText({ text, className, large = false }: RichTextProps) {
       {segments.map((segment, index) => {
         if (segment.type === 'hashtag') {
           return (
-            <Link
-              key={`hashtag-${index}`}
-              href={`/explore/${encodeURIComponent(segment.value)}`}
-              className="hashtag"
-              dir="rtl"
-            >
-              #{segment.value}
-            </Link>
+            <bdi key={`hashtag-${index}`}>
+              <Link
+                href={`/explore/${encodeURIComponent(segment.value)}`}
+                className="hashtag"
+                dir="rtl"
+              >
+                #{segment.value}
+              </Link>
+            </bdi>
           )
         }
 
         if (segment.type === 'mention') {
           return (
-            <Link
-              key={`mention-${index}`}
-              href={`/profile/${segment.value}`}
-              className="mention"
-              dir="ltr"
-            >
-              @{segment.value}
-            </Link>
+            <bdi key={`mention-${index}`}>
+              <Link
+                href={`/profile/${segment.value}`}
+                className="mention"
+                dir="ltr"
+              >
+                @{segment.value}
+              </Link>
+            </bdi>
           )
         }
 

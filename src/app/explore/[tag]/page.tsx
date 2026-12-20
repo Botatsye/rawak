@@ -48,16 +48,16 @@ export default async function HashtagPage({
 
   return (
     <AppShell>
-      <div className="sticky top-0 z-20 border-b border-line bg-canvas/92 px-4 py-4 backdrop-blur-md sm:px-5">
+      <div className="sticky top-0 z-20 border-b border-line bg-canvas/95 px-4 py-4 backdrop-blur-md sm:px-5">
         <Link
           href="/explore?tab=tags"
-          className="inline-flex items-center gap-1 text-[12px] text-ink-muted hover:text-accent"
+          className="inline-flex items-center gap-1 text-[12px] text-ink-muted hover:text-accent-text"
         >
           <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} />
           الاستكشاف
         </Link>
         <h1 className="mt-1 flex items-center gap-2 text-[17px] font-semibold text-ink">
-          <Hash className="h-4 w-4 text-accent" strokeWidth={1.75} />
+          <Hash className="h-4 w-4 text-accent-text" strokeWidth={1.75} />
           <span>#{clean}</span>
         </h1>
         <p className="mt-0.5 text-[12px] text-ink-muted">

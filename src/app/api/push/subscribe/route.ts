@@ -28,7 +28,7 @@ export async function POST(request: Request) {
     return jsonResponse({ ok: false, error: 'يلزم تسجيل الدخول.' }, 401)
   }
 
-  if (!(await consumeRateLimit(supabase, `push-subscribe:${user.id}`, 3600, 30))) {
+  if (!(await consumeRateLimit(`push-subscribe:${user.id}`, 3600, 30))) {
     return jsonResponse({ ok: false, error: RATE_LIMIT_MESSAGE }, 429)
   }
 

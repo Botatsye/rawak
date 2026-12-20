@@ -24,7 +24,7 @@ export async function DiscoveryRail() {
 
       <section className="mt-6">
         <h2 className="mb-3 flex items-center gap-2 px-1 text-[13px] font-semibold text-ink-soft">
-          <Hash className="h-4 w-4 text-accent" strokeWidth={1.75} />
+          <Hash className="h-4 w-4 text-accent-text" strokeWidth={1.75} />
           الوسوم النشطة
         </h2>
 
@@ -73,7 +73,7 @@ export async function DiscoveryRail() {
                   <span className="flex min-w-0 items-center gap-1.5">
                     <Link
                       href={`/profile/${profile.username}`}
-                      className="truncate text-[13px] font-medium text-ink transition hover:text-accent"
+                      className="truncate text-[13px] font-medium text-ink transition hover:text-accent-text"
                     >
                       {profile.full_name}
                     </Link>

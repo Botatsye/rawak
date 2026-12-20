@@ -20,7 +20,7 @@ export default async function BookmarksPage() {
 
   return (
     <AppShell>
-      <div className="sticky top-0 z-20 border-b border-line bg-canvas/92 px-4 py-3 backdrop-blur-md sm:px-5">
+      <div className="sticky top-0 z-20 border-b border-line bg-canvas/95 px-4 py-3 backdrop-blur-md sm:px-5">
         <h1 className="display-title text-[1.25rem] leading-snug">المحفوظات</h1>
         <p className="mt-0.5 text-[12px] text-ink-muted">قائمة خاصة بك وحدك.</p>
       </div>

@@ -40,7 +40,7 @@ export async function uploadMediaAction(
   }
 
   // 15 ملفاً كل 10 دقائق
-  if (!(await consumeRateLimit(supabase, `upload:${user.id}`, 600, 15))) {
+  if (!(await consumeRateLimit(`upload:${user.id}`, 600, 15))) {
     return actionFail(RATE_LIMIT_MESSAGE)
   }
 

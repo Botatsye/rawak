@@ -18,7 +18,7 @@ export interface FeedCursor {
   id?: string | null
 }
 
-type FeedMode = 'for_you' | 'following' | 'hashtag'
+type FeedMode = 'for_you' | 'following' | 'hashtag' | 'suggested'
 
 interface InfiniteFeedProps {
   mode: FeedMode
@@ -45,7 +45,22 @@ async function fetchPage(
   let rows: (Post & { score?: number })[] = []
   let nextCursor: FeedCursor | null = null
 
-  if (mode === 'for_you') {
+  if (mode === 'suggested') {
+    const { data, error } = await supabase.rpc('get_suggested_feed', {
+      p_limit: limit,
+      p_cursor_score: cursor?.score ?? null,
+      p_cursor_created: cursor?.createdAt ?? null,
+      p_cursor_id: cursor?.id ?? null,
+    })
+    if (error) throw error
+
+    rows = (data ?? []) as (Post & { score?: number })[]
+    const last = rows[rows.length - 1]
+    nextCursor =
+      rows.length === limit && last
+        ? { score: last.score ?? null, createdAt: last.created_at, id: last.id }
+        : null
+  } else if (mode === 'for_you') {
     const { data, error } = await supabase.rpc('get_for_you_feed', {
       p_limit: limit,
       p_cursor_score: cursor?.score ?? null,

@@ -3,10 +3,10 @@ import type { Post, PostWithAuthor, Profile } from '@/lib/database.types'
 import { attachEngagementColumns, enrichPosts, isMissingSchemaError } from '@/lib/data/engagement'
 
 export const POST_FIELDS =
-  'id, author_id, parent_id, repost_of_id, body, media_paths, hashtags, has_media, hidden, hidden_at, hidden_reason, like_count, reply_count, repost_count, created_at'
+  'id, author_id, parent_id, repost_of_id, body, media_paths, hashtags, has_media, hidden, hidden_at, hidden_reason, like_count, reply_count, repost_count, created_at, comments_disabled'
 
 export const PROFILE_FIELDS =
-  'id, username, full_name, bio, avatar_path, cover_path, dm_privacy, is_verified, follower_count, following_count, post_count, created_at, updated_at'
+  'id, username, full_name, bio, avatar_path, cover_path, dm_privacy, is_verified, gender, username_changed_at, follower_count, following_count, post_count, created_at, updated_at'
 
 /** حقول الملف مع عمود التثبيت (تُقرأ بتراجع آمن قبل تطبيق sql/011) */
 export const PROFILE_FIELDS_FULL = `${PROFILE_FIELDS}, pinned_post_id`
@@ -69,6 +69,7 @@ export async function attachAuthors(posts: Post[]): Promise<PostWithAuthor[]> {
         avatar_path: author?.avatar_path ?? null,
         is_verified: author?.is_verified ?? false,
         dm_privacy: author?.dm_privacy ?? 'following_only',
+        gender: author?.gender ?? null,
       },
     } as PostWithAuthor
   })
@@ -88,15 +89,20 @@ export async function attachViewerState(posts: PostWithAuthor[]): Promise<PostWi
 
   const postIds = posts.map((post) => post.id)
 
-  const [likes, bookmarks, reposts] = await Promise.all([
+  const authorIds = unique(posts.map((post) => post.author_id))
+  const [likes, bookmarks, reposts, blocks, mutes] = await Promise.all([
     supabase.from('likes').select('post_id').eq('user_id', user.id).in('post_id', postIds),
     supabase.from('bookmarks').select('post_id').eq('user_id', user.id).in('post_id', postIds),
     supabase.from('posts').select('id, repost_of_id').eq('author_id', user.id).in('repost_of_id', postIds),
+    supabase.from('user_blocks').select('blocked_id').eq('blocker_id', user.id).in('blocked_id', authorIds),
+    supabase.from('user_mutes').select('muted_id').eq('muter_id', user.id).in('muted_id', authorIds),
   ])
 
   const liked = new Set((likes.data ?? []).map((row) => row.post_id))
   const bookmarked = new Set((bookmarks.data ?? []).map((row) => row.post_id))
   const reposted = new Set((reposts.data ?? []).map((row) => row.repost_of_id).filter(Boolean) as string[])
+  const blocked = new Set((blocks.data ?? []).map((row) => row.blocked_id))
+  const muted = new Set((mutes.data ?? []).map((row) => row.muted_id))
 
   return enrichPosts(
     supabase,
@@ -105,6 +111,8 @@ export async function attachViewerState(posts: PostWithAuthor[]): Promise<PostWi
       liked_by_me: liked.has(post.id),
       bookmarked_by_me: bookmarked.has(post.id),
       reposted_by_me: reposted.has(post.id),
+      blocked_by_me: blocked.has(post.author_id),
+      muted_by_me: muted.has(post.author_id),
     })),
     user.id,
   )

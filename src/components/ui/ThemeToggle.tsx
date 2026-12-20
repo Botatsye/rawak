@@ -44,7 +44,7 @@ export function ThemeToggle({
       aria-label="تبديل السمة بين الليلي والنهاري"
       title="تبديل السمة"
       className={cn(
-        'inline-flex min-h-9 items-center gap-2 rounded-editorial border px-2.5 py-1.5',
+        'inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-editorial border px-2.5 py-1.5',
         'border-line text-[12px] text-ink-muted transition duration-180 ease-spring',
         'hover:border-line-strong hover:bg-surface hover:text-amber active:scale-[0.97]',
         className,

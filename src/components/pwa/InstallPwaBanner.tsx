@@ -88,7 +88,7 @@ export function InstallPwaBanner() {
       </button>
 
       <div className="flex items-start gap-3 pe-7">
-        <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-editorial border border-accent/30 bg-accent/10 text-accent">
+        <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-editorial border border-accent/30 bg-accent/10 text-accent-text">
           <Download className="h-4 w-4" strokeWidth={1.75} />
         </span>
         <div className="min-w-0">

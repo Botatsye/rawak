@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import {
@@ -12,6 +12,7 @@ import {
   MessageSquare,
   PenSquare,
   Settings,
+  ShieldCheck,
   User,
 } from 'lucide-react'
 
@@ -25,7 +26,14 @@ import { signOutAction } from '@/lib/actions/auth'
 import { publicMediaUrl } from '@/lib/storage'
 import { cn } from '@/lib/utils'
 
-const NAV_ITEMS = [
+type NavItem = {
+  href: string
+  label: string
+  icon: typeof Home
+  badge?: 'notifications' | 'messages'
+}
+
+const NAV_ITEMS: NavItem[] = [
   { href: '/', label: 'الرئيسية', icon: Home },
   { href: '/explore', label: 'استكشف', icon: Compass },
   { href: '/notifications', label: 'الإشعارات', icon: Bell, badge: 'notifications' as const },
@@ -35,12 +43,41 @@ const NAV_ITEMS = [
   { href: '/settings', label: 'الإعدادات', icon: Settings },
 ]
 
+const ADMIN_ITEM: NavItem = { href: '/admin', label: 'الإشراف', icon: ShieldCheck }
+
 /** الشريط الجانبي الأيمن (يبدأ في واجهة RTL) */
 export function SidebarNav() {
   const pathname = usePathname()
   const { user, isSignedIn, unreadNotifications, unreadMessages } = useSession()
   const { openCompose } = useCompose()
   const [menuOpen, setMenuOpen] = useState(false)
+  const menuRef = useRef<HTMLDivElement>(null)
+  const menuTriggerRef = useRef<HTMLButtonElement>(null)
+
+  // إغلاق قائمة الحساب بالنقر خارجها أو بمفتاح Escape
+  useEffect(() => {
+    if (!menuOpen) return
+    const onPointerDown = (event: PointerEvent) => {
+      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
+        setMenuOpen(false)
+      }
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setMenuOpen(false)
+        menuTriggerRef.current?.focus()
+      }
+    }
+    document.addEventListener('pointerdown', onPointerDown)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown)
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [menuOpen])
+
+  const isStaff = user?.role === 'admin' || user?.role === 'moderator'
+  const items = isStaff ? [...NAV_ITEMS, ADMIN_ITEM] : NAV_ITEMS
 
   const isActive = (href: string) => {
     if (href === '/') return pathname === '/'
@@ -48,7 +85,7 @@ export function SidebarNav() {
     return pathname.startsWith(href)
   }
 
-  const activeHref = NAV_ITEMS.find((item) => isActive(item.href))?.href ?? 'none'
+  const activeHref = items.find((item) => isActive(item.href))?.href ?? 'none'
   const { containerRef, box } = useSlidingPill(activeHref)
 
   return (
@@ -59,7 +96,7 @@ export function SidebarNav() {
       <div className="flex flex-1 flex-col overflow-y-auto px-3 py-4 lg:px-4">
         <div className="mb-6 flex items-center justify-between gap-2 px-2 py-1">
           <Link href="/" className="flex items-center" aria-label="رَواق — الصفحة الرئيسية">
-            <Wordmark size={30} className="[&>span:last-child]:hidden lg:[&>span:last-child]:inline" />
+            <Wordmark size={34} className="[&>span:last-child]:hidden lg:[&>span:last-child]:inline" />
           </Link>
           <ThemeToggle />
         </div>
@@ -92,7 +129,7 @@ export function SidebarNav() {
           ) : null}
 
           <ul className="relative flex flex-col gap-0.5">
-            {NAV_ITEMS.map((item) => {
+            {items.map((item) => {
               const active = isActive(item.href)
               const count =
                 item.badge === 'notifications'
@@ -141,11 +178,16 @@ export function SidebarNav() {
 
       {/* بطاقة المستخدم */}
       {isSignedIn && user ? (
-        <div className="relative border-t border-line p-3 lg:p-4">
+        <div ref={menuRef} className="relative border-t border-line p-3 lg:p-4">
           {menuOpen ? (
-            <div className="surface-lift absolute inset-x-3 bottom-full mb-2 origin-bottom overflow-hidden rounded-editorial py-1 shadow-xl animate-pop-in lg:inset-x-4">
+            <div
+              role="menu"
+              aria-label="قائمة الحساب"
+              className="surface-lift absolute inset-x-3 bottom-full mb-2 origin-bottom overflow-hidden rounded-editorial py-1 shadow-xl animate-pop-in lg:inset-x-4"
+            >
               <Link
                 href={`/profile/${user.username}`}
+                role="menuitem"
                 className="flex items-center gap-2.5 px-3.5 py-2 text-[13px] text-ink-soft transition hover:bg-surface-hover hover:text-ink"
                 onClick={() => setMenuOpen(false)}
               >
@@ -155,6 +197,7 @@ export function SidebarNav() {
               <form action={signOutAction}>
                 <button
                   type="submit"
+                  role="menuitem"
                   className="flex w-full items-center gap-2.5 px-3.5 py-2 text-[13px] text-crimson transition hover:bg-crimson/10"
                 >
                   <LogOut className="h-4 w-4" strokeWidth={1.75} />
@@ -165,8 +208,10 @@ export function SidebarNav() {
           ) : null}
 
           <button
+            ref={menuTriggerRef}
             type="button"
             onClick={() => setMenuOpen((value) => !value)}
+            aria-haspopup="menu"
             aria-expanded={menuOpen}
             aria-label="قائمة الحساب"
             className="flex w-full items-center gap-2.5 rounded-editorial px-1.5 py-1.5 text-start transition hover:bg-surface"

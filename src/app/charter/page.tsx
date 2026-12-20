@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 export default function CharterPage() {
   return (
     <AppShell>
-      <div className="sticky top-0 z-20 border-b border-line bg-canvas/92 px-4 py-4 backdrop-blur-md sm:px-5">
+      <div className="sticky top-0 z-20 border-b border-line bg-canvas/95 px-4 py-4 backdrop-blur-md sm:px-5">
         <h1 className="text-[17px] font-semibold text-ink">ميثاق رَواق الأخلاقي</h1>
         <p className="mt-0.5 text-[12px] text-ink-muted">
           المبادئ التي التزمنا بها ليبقى رَواق مساحةً نظيفة ومحترمة.

@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
 
@@ -16,6 +16,8 @@ interface ModalProps {
   size?: 'sm' | 'md' | 'lg' | 'xl'
   /** منع الإغلاق بالنقر خارج النافذة (للحوارات التأكيدية) */
   dismissable?: boolean
+  /** إخفاء زر الإغلاق (للنوافذ الإلزامية) */
+  hideClose?: boolean
 }
 
 /**
@@ -31,16 +33,68 @@ export function Modal({
   footer,
   size = 'md',
   dismissable = true,
+  hideClose = false,
 }: ModalProps) {
   const panelRef = useRef<HTMLDivElement>(null)
+  // البوابة تُفتح بعد التركيب فقط: document غير موجود على الخادم
+  const [mounted, setMounted] = useState(false)
+
+  useEffect(() => {
+    setMounted(true)
+  }, [])
 
   useEffect(() => {
     if (!open) return
 
+    const previouslyFocused = document.activeElement as HTMLElement | null
+
+    const getFocusable = () => {
+      const panel = panelRef.current
+      if (!panel) return [] as HTMLElement[]
+      return Array.from(
+        panel.querySelectorAll<HTMLElement>(
+          'button, [href], input, textarea, select, [tabindex]:not([tabindex="-1"])',
+        ),
+      ).filter(
+        (element) =>
+          !element.hasAttribute('disabled') &&
+          element.getAttribute('aria-hidden') !== 'true' &&
+          element.getClientRects().length > 0,
+      )
+    }
+
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        event.stopPropagation()
-        onClose()
+        if (dismissable && !hideClose) {
+          event.stopPropagation()
+          onClose()
+        }
+        return
+      }
+
+      if (event.key !== 'Tab') return
+      const panel = panelRef.current
+      if (!panel) return
+
+      const focusable = getFocusable()
+      if (focusable.length === 0) {
+        event.preventDefault()
+        panel.focus()
+        return
+      }
+
+      const first = focusable[0]!
+      const last = focusable[focusable.length - 1]!
+      const activeElement = document.activeElement as HTMLElement | null
+
+      if (event.shiftKey) {
+        if (!activeElement || activeElement === first || !panel.contains(activeElement)) {
+          event.preventDefault()
+          last.focus()
+        }
+      } else if (!activeElement || activeElement === last || !panel.contains(activeElement)) {
+        event.preventDefault()
+        first.focus()
       }
     }
 
@@ -50,20 +104,26 @@ export function Modal({
     document.body.style.overflow = 'hidden'
 
     const focusTimer = window.setTimeout(() => {
-      const focusable = panelRef.current?.querySelector<HTMLElement>(
-        'button, [href], input, textarea, select, [tabindex]:not([tabindex="-1"])',
-      )
-      focusable?.focus()
+      const focusable = getFocusable()
+      const target = focusable[0] ?? panelRef.current
+      target?.focus()
     }, 40)
 
     return () => {
       document.removeEventListener('keydown', onKeyDown)
       document.body.style.overflow = previousOverflow
       window.clearTimeout(focusTimer)
+      if (
+        previouslyFocused &&
+        previouslyFocused.isConnected &&
+        typeof previouslyFocused.focus === 'function'
+      ) {
+        previouslyFocused.focus()
+      }
     }
-  }, [open, onClose])
+  }, [open, onClose, dismissable, hideClose])
 
-  if (!open) return null
+  if (!open || !mounted) return null
 
   const widths = {
     sm: 'max-w-sm',
@@ -83,6 +143,7 @@ export function Modal({
     >
       <div
         ref={panelRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-label={title}
@@ -105,14 +166,16 @@ export function Modal({
               <p className="mt-1 text-[13px] leading-relaxed text-ink-muted">{description}</p>
             ) : null}
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="إغلاق النافذة"
-            className="-me-1.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-editorial text-ink-faint transition duration-180 ease-spring hover:rotate-90 hover:bg-surface-hover hover:text-ink"
-          >
-            <X className="h-4 w-4" strokeWidth={1.75} />
-          </button>
+          {hideClose ? null : (
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="إغلاق النافذة"
+              className="-me-1.5 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-editorial text-ink-faint transition duration-180 ease-spring hover:rotate-90 hover:bg-surface-hover hover:text-ink"
+            >
+              <X className="h-4 w-4" strokeWidth={1.75} />
+            </button>
+          )}
         </div>
 
         <div className="max-h-[70vh] overflow-y-auto px-5 py-4">{children}</div>

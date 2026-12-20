@@ -78,7 +78,7 @@ export function RegisterForm() {
         footer={
           <span>
             لديك حساب بالفعل؟{' '}
-            <Link href="/login" className="text-accent transition hover:underline">
+            <Link href="/login" className="text-accent-text transition hover:underline">
               سجّل الدخول
             </Link>
           </span>
@@ -111,9 +111,12 @@ export function RegisterForm() {
               placeholder="مثال: أحمد بن محمد"
               className="field"
               aria-invalid={Boolean(fieldErrors.full_name)}
+              aria-describedby={fieldErrors.full_name ? 'register-full_name-error' : undefined}
             />
             {fieldErrors.full_name ? (
-              <p className="text-[12px] text-crimson">{fieldErrors.full_name}</p>
+              <p id="register-full_name-error" role="alert" className="text-[12px] text-crimson">
+                {fieldErrors.full_name}
+              </p>
             ) : null}
           </div>
 
@@ -135,12 +138,13 @@ export function RegisterForm() {
                 onChange={(event) => setUsername(event.target.value)}
                 className="field ps-9 pe-9"
                 aria-invalid={Boolean(fieldErrors.username)}
+                aria-describedby={fieldErrors.username ? 'register-username-error' : undefined}
               />
               <span className="absolute start-2.5 top-1/2 -translate-y-1/2">
                 {usernameState.status === 'checking' ? (
                   <span className="block h-4 w-4 animate-spin rounded-full border-2 border-line border-t-accent" />
                 ) : usernameState.status === 'available' ? (
-                  <CheckCircle2 className="h-4 w-4 text-accent" strokeWidth={1.75} />
+                  <CheckCircle2 className="h-4 w-4 text-accent-text" strokeWidth={1.75} />
                 ) : usernameState.status === 'taken' ? (
                   <XCircle className="h-4 w-4 text-crimson" strokeWidth={1.75} />
                 ) : null}
@@ -153,7 +157,7 @@ export function RegisterForm() {
               </p>
             ) : null}
             {usernameState.status === 'available' ? (
-              <p className="text-[12px] text-accent">اسم المستخدم متاح.</p>
+              <p className="text-[12px] text-accent-text">اسم المستخدم متاح.</p>
             ) : usernameState.status === 'taken' ? (
               <p className="text-[12px] text-crimson">اسم المستخدم محجوز؛ جرّب اسماً آخر.</p>
             ) : usernameState.status === 'invalid' && username.trim() ? (
@@ -162,7 +166,42 @@ export function RegisterForm() {
               </p>
             ) : null}
             {fieldErrors.username ? (
-              <p className="text-[12px] text-crimson">{fieldErrors.username}</p>
+              <p id="register-username-error" role="alert" className="text-[12px] text-crimson">
+                {fieldErrors.username}
+              </p>
+            ) : null}
+          </div>
+
+          <div className="space-y-1.5">
+            <span className="block text-[13px] text-ink-soft">الجنس</span>
+            <div className="flex gap-2">
+              <label className="flex flex-1 cursor-pointer items-center gap-2 rounded-editorial border border-line px-3 py-2 text-[13px] text-ink-soft transition hover:border-line-strong">
+                <input
+                  type="radio"
+                  name="gender"
+                  value="male"
+                  required
+                  aria-describedby={fieldErrors.gender ? 'register-gender-error' : undefined}
+                  className="h-3.5 w-3.5 accent-[rgb(var(--accent-primary))]"
+                />
+                ذكر
+              </label>
+              <label className="flex flex-1 cursor-pointer items-center gap-2 rounded-editorial border border-line px-3 py-2 text-[13px] text-ink-soft transition hover:border-line-strong">
+                <input
+                  type="radio"
+                  name="gender"
+                  value="female"
+                  required
+                  aria-describedby={fieldErrors.gender ? 'register-gender-error' : undefined}
+                  className="h-3.5 w-3.5 accent-[rgb(var(--accent-primary))]"
+                />
+                أنثى
+              </label>
+            </div>
+            {fieldErrors.gender ? (
+              <p id="register-gender-error" role="alert" className="text-[12px] text-crimson">
+                {fieldErrors.gender}
+              </p>
             ) : null}
           </div>
 
@@ -184,6 +223,7 @@ export function RegisterForm() {
                 onChange={(event) => setPassword(event.target.value)}
                 className="field ps-10"
                 aria-invalid={Boolean(fieldErrors.password)}
+                aria-describedby={fieldErrors.password ? 'register-password-error' : undefined}
               />
               <button
                 type="button"
@@ -226,7 +266,9 @@ export function RegisterForm() {
               </p>
             )}
             {fieldErrors.password ? (
-              <p className="text-[12px] text-crimson">{fieldErrors.password}</p>
+              <p id="register-password-error" role="alert" className="text-[12px] text-crimson">
+                {fieldErrors.password}
+              </p>
             ) : null}
           </div>
 
@@ -248,6 +290,7 @@ export function RegisterForm() {
                 onChange={(event) => setPasswordConfirm(event.target.value)}
                 className="field ps-10"
                 aria-invalid={Boolean(fieldErrors.password_confirm)}
+                aria-describedby={fieldErrors.password_confirm ? 'register-password_confirm-error' : undefined}
               />
               <button
                 type="button"
@@ -266,7 +309,9 @@ export function RegisterForm() {
               <p className="text-[12px] text-crimson">كلمتا المرور غير متطابقتين.</p>
             ) : null}
             {fieldErrors.password_confirm ? (
-              <p className="text-[12px] text-crimson">{fieldErrors.password_confirm}</p>
+              <p id="register-password_confirm-error" role="alert" className="text-[12px] text-crimson">
+                {fieldErrors.password_confirm}
+              </p>
             ) : null}
           </div>
 
@@ -278,13 +323,14 @@ export function RegisterForm() {
                 required
                 className="mt-0.5 h-3.5 w-3.5 accent-[rgb(var(--accent-primary))]"
                 aria-invalid={Boolean(fieldErrors.charter)}
+                aria-describedby={fieldErrors.charter ? 'register-charter-error' : undefined}
               />
               <span>
                 أقرأ وأوافق على{' '}
                 <button
                   type="button"
                   onClick={() => setCharterOpen(true)}
-                  className="inline-flex items-center gap-1 text-accent underline underline-offset-4 hover:text-accent-hover"
+                  className="inline-flex items-center gap-1 text-accent-text underline underline-offset-4 hover:text-accent-hover"
                 >
                   <ScrollText className="h-3.5 w-3.5" strokeWidth={1.75} />
                   ميثاق رَواق الأخلاقي
@@ -293,7 +339,9 @@ export function RegisterForm() {
               </span>
             </label>
             {fieldErrors.charter ? (
-              <p className="text-[12px] text-crimson">{fieldErrors.charter}</p>
+              <p id="register-charter-error" role="alert" className="text-[12px] text-crimson">
+                {fieldErrors.charter}
+              </p>
             ) : null}
           </div>
 

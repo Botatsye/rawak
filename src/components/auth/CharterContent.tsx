@@ -61,7 +61,7 @@ export function CharterContent() {
       {SECTIONS.map((section, index) => (
         <section key={section.title} className="space-y-2">
           <h3 className="flex items-center gap-2 text-[14px] font-semibold text-ink">
-            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-accent/40 bg-accent/10 font-mono text-[12px] text-accent">
+            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-accent/40 bg-accent/10 font-mono text-[12px] text-accent-text">
               {index + 1}
             </span>
             {section.title}

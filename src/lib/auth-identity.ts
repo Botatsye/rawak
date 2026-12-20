@@ -13,6 +13,20 @@
 /** نطاق المعرّف الداخلي المشتق (غير قابل للتسجيل على الإنترنت) */
 export const INTERNAL_EMAIL_DOMAIN = 'rawak.local'
 
+/** نمط إنشاء الحساب وتعديل الاسم العام: 3 إلى 24 محرفاً. */
+export const USERNAME_PATTERN = /^[a-z0-9_]{3,24}$/
+
+/** نمط الدخول والملف الشخصي: يقبل الحسابات الإدارية الأحادية حتى 30 محرفاً. */
+export const LOGIN_USERNAME_PATTERN = /^[a-z0-9_]{1,30}$/
+
+export function isValidUsername(value: string): boolean {
+  return USERNAME_PATTERN.test(value)
+}
+
+export function isValidLoginUsername(value: string): boolean {
+  return LOGIN_USERNAME_PATTERN.test(value)
+}
+
 /**
  * يحوّل اسم المستخدم إلى مُعرِّف بريدي داخلي.
  * العُقدة: اسم المستخدم محصور بـ‎[a-z0-9_]‎ فيتحوّل التحويل إلى عملية أحادية
