@@ -1,72 +1,120 @@
+import { cache, Suspense } from 'react'
 import Link from 'next/link'
 import { Compass } from 'lucide-react'
 
 import { AppShell } from '@/components/layout/AppShell'
-import { InfiniteFeed, type FeedCursor } from '@/components/feed/InfiniteFeed'
-import { FeedTabs } from '@/components/feed/FeedTabs'
+import { FeedTabs, type FeedMode } from '@/components/feed/FeedTabs'
+import { InfiniteFeed } from '@/components/feed/InfiniteFeed'
 import { PostComposer } from '@/components/post/PostComposer'
+import { FeedSkeleton } from '@/components/post/PostSkeleton'
 import { StoriesBar } from '@/components/stories/StoriesBar'
 import { EmptyState } from '@/components/ui/EmptyState'
-import { fetchFollowingFeed, fetchForYouFeed, fetchSuggestedFeed } from '@/lib/data/feed'
+import {
+  fetchFollowingFeed,
+  fetchForYouFeed,
+  fetchGuestFeed,
+  fetchSuggestedFeed,
+} from '@/lib/data/feed'
 import { fetchActiveStories, type StoryAuthor } from '@/lib/data/stories'
 import { createClient, getCurrentUser } from '@/lib/supabase/server'
-import type { PostWithAuthor } from '@/lib/database.types'
 
 export const dynamic = 'force-dynamic'
 
-export default async function HomePage({
-  searchParams,
-}: {
-  searchParams: Promise<{ tab?: string }>
-}) {
-  const { tab } = await searchParams
-  const mode = tab === 'following' ? 'following' : tab === 'suggested' ? 'suggested' : 'for_you'
+// نفس المستخدم يُقرأ مرة واحدة داخل الطلب الواحد رغم تعدّد المكوّنات الخادمية
+const getViewer = cache(getCurrentUser)
 
-  const user = await getCurrentUser()
+/** بيانات صاحب القصة وعدد المتابَعين للمستخدم المسجّل */
+async function fetchViewerMeta(userId: string): Promise<{
+  currentStoryUser: StoryAuthor | null
+  followingCount: number
+}> {
+  const supabase = await createClient()
+  const [profileResult, countResult] = await Promise.all([
+    supabase
+      .from('profiles')
+      .select('id, username, full_name, avatar_path, is_verified')
+      .eq('id', userId)
+      .maybeSingle(),
+    supabase
+      .from('follows')
+      .select('follower_id', { count: 'exact', head: true })
+      .eq('follower_id', userId),
+  ])
 
-  let posts: PostWithAuthor[] = []
-  let cursor: FeedCursor | null = null
-  let followingCount = 0
-
-  if (mode === 'following' && user) {
-    const result = await fetchFollowingFeed(15)
-    posts = result.posts
-    cursor = result.nextCursor
-  } else if (mode === 'suggested') {
-    const result = await fetchSuggestedFeed(15)
-    posts = result.posts
-    cursor = result.nextCursor
-  } else {
-    const result = await fetchForYouFeed(15)
-    posts = result.posts
-    cursor = result.nextCursor
+  return {
+    currentStoryUser: profileResult.data ?? null,
+    followingCount: countResult.count ?? 0,
   }
+}
 
-  let currentStoryUser: StoryAuthor | null = null
+/** تبويبات الخلاصة مع عدّاد المتابَعين؛ تُبثّ بعد ظهور التبويبات فوراً */
+async function FeedTabsWithCount({ mode }: { mode: FeedMode }) {
+  const user = await getViewer()
+  let followingCount = 0
 
   if (user) {
     const supabase = await createClient()
-    const [profileResult, countResult] = await Promise.all([
-      supabase
-        .from('profiles')
-        .select('id, username, full_name, avatar_path, is_verified')
-        .eq('id', user.id)
-        .maybeSingle(),
-      supabase
-        .from('follows')
-        .select('follower_id', { count: 'exact', head: true })
-        .eq('follower_id', user.id),
-    ])
-    currentStoryUser = profileResult.data ?? null
-    followingCount = countResult.count ?? 0
+    const { count } = await supabase
+      .from('follows')
+      .select('follower_id', { count: 'exact', head: true })
+      .eq('follower_id', user.id)
+    followingCount = count ?? 0
   }
 
-  const stories = await fetchActiveStories(user?.id ?? null)
+  return <FeedTabs mode={mode} followingCount={followingCount} />
+}
+
+/** هيكل مؤقت للقصص والخلاصة أثناء البث */
+function HomeFeedFallback() {
+  return (
+    <>
+      <div
+        aria-hidden="true"
+        className="border-b border-line bg-surface/30 px-4 py-3.5"
+      >
+        <div className="flex gap-3">
+          {Array.from({ length: 5 }).map((_, index) => (
+            <div key={index} className="flex w-[68px] shrink-0 flex-col items-center gap-1.5">
+              <div className="shimmer-sweep h-[62px] w-[62px] rounded-full bg-surface-raised" />
+              <div className="shimmer-sweep h-2.5 w-12 rounded-[3px] bg-surface-raised" />
+            </div>
+          ))}
+        </div>
+      </div>
+      <FeedSkeleton count={3} />
+    </>
+  )
+}
+
+/**
+ * محتوى الخلاصة: يُبثّ داخل Suspense حتى يصل الهيكل والترويسة للمتصفح أولاً.
+ * الخلاصة والقصص وبيانات المستخدم تُجلب بالتوازي.
+ */
+async function HomeFeed({ mode }: { mode: FeedMode }) {
+  const user = await getViewer()
+
+  const feedPromise =
+    mode === 'following' && user
+      ? fetchFollowingFeed(15)
+      : mode === 'suggested'
+        ? user
+          ? fetchSuggestedFeed(15)
+          : fetchGuestFeed('suggested', 15)
+        : user
+          ? fetchForYouFeed(15)
+          : fetchGuestFeed('for_you', 15)
+
+  const [feed, stories, viewerMeta] = await Promise.all([
+    feedPromise,
+    fetchActiveStories(user?.id ?? null),
+    user ? fetchViewerMeta(user.id) : Promise.resolve(null),
+  ])
+
+  const { posts, nextCursor } = feed
+  const currentStoryUser = viewerMeta?.currentStoryUser ?? null
 
   return (
-    <AppShell>
-      <FeedTabs mode={mode} followingCount={followingCount} />
-
+    <>
       <StoriesBar
         currentUser={currentStoryUser}
         initialGroups={stories.groups}
@@ -82,7 +130,7 @@ export default async function HomePage({
       <InfiniteFeed
         mode={mode}
         initialPosts={posts}
-        initialCursor={cursor}
+        initialCursor={nextCursor}
         viewerId={user?.id ?? null}
         emptyState={
           mode === 'following' && user ? (
@@ -113,6 +161,27 @@ export default async function HomePage({
           )
         }
       />
+    </>
+  )
+}
+
+export default async function HomePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ tab?: string }>
+}) {
+  const { tab } = await searchParams
+  const mode: FeedMode = tab === 'following' ? 'following' : tab === 'suggested' ? 'suggested' : 'for_you'
+
+  return (
+    <AppShell>
+      <Suspense fallback={<FeedTabs mode={mode} />}>
+        <FeedTabsWithCount mode={mode} />
+      </Suspense>
+
+      <Suspense fallback={<HomeFeedFallback />}>
+        <HomeFeed mode={mode} />
+      </Suspense>
     </AppShell>
   )
 }

@@ -11,7 +11,7 @@ import { GenderOnboarding } from '@/components/ui/GenderOnboarding'
 import { ToastProvider } from '@/components/ui/Toast'
 import { SITE_URL } from '@/lib/site'
 import { SpeedInsights } from "@vercel/speed-insights/next";
-import { getSessionUser, getUnreadCounts } from '@/lib/supabase/server'
+import { getSessionHeaderData } from '@/lib/supabase/server'
 
 import './globals.css'
 
@@ -103,11 +103,11 @@ const JSON_LD = JSON.stringify({
 const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem('rawaq-theme');var l=t==='light';var r=document.documentElement;if(l){r.classList.add('light');}r.style.colorScheme=l?'light':'dark';var m=document.querySelector('meta[name="theme-color"]');if(!m){m=document.createElement('meta');m.setAttribute('name','theme-color');document.head.appendChild(m);}m.setAttribute('content',l?'#F4EFE6':'#0D0B0C');}catch(e){}})();`
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const [user, counts, headerList] = await Promise.all([
-    getSessionUser(),
-    getUnreadCounts(),
+  const [session, headerList] = await Promise.all([
+    getSessionHeaderData(),
     headers(),
   ])
+  const user = session.user
   // nonce عشوائية لكل طلب من الـ middleware — تُمرَّر للسكربتات المضمّنة
   const nonce = headerList.get('x-nonce') ?? undefined
 
@@ -151,8 +151,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <ToastProvider>
             <SessionProvider
               user={user}
-              initialNotifications={counts.notifications}
-              initialMessages={counts.messages}
+              initialNotifications={session.notifications}
+              initialMessages={session.messages}
             >
               <FeatureHintsProvider
                 initialSeen={user?.seenHints ?? []}

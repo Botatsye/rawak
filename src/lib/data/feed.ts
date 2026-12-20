@@ -1,4 +1,8 @@
-import type { Post, PostWithAuthor, Profile } from '@/lib/database.types'
+import { unstable_cache } from 'next/cache'
+import { createClient as createSupabaseClient } from '@supabase/supabase-js'
+
+import type { Database, Post, PostWithAuthor, Profile } from '@/lib/database.types'
+import { enrichPosts } from '@/lib/data/engagement'
 import { createClient } from '@/lib/supabase/server'
 import {
   attachAuthors,
@@ -18,6 +22,78 @@ export interface FeedCursor {
 export interface FeedResult {
   posts: PostWithAuthor[]
   nextCursor: FeedCursor | null
+}
+
+type GuestFeedMode = 'for_you' | 'suggested'
+
+/** مدة صلاحية خلاصة الزائر العامة في ذاكرة Next.js */
+const GUEST_FEED_REVALIDATE_SECONDS = 45
+
+/** عميل عام للقراءة فقط بلا جلسة أو كوكيز (لا يسرّب أي بيانات مستخدم) */
+function createPublicClient() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL
+  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+  if (!url || !key) return null
+
+  return createSupabaseClient<Database>(url, key, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  })
+}
+
+async function fetchGuestFeedUncached(mode: GuestFeedMode, limit: number): Promise<FeedResult> {
+  const supabase = createPublicClient()
+  if (!supabase) return { posts: [], nextCursor: null }
+
+  let rows: (Post & { score?: number })[] = []
+  let errorMessage: string | null = null
+
+  if (mode === 'suggested') {
+    const { data, error } = await supabase.rpc('get_suggested_feed', {
+      p_limit: limit,
+      p_cursor_score: null,
+      p_cursor_created: null,
+      p_cursor_id: null,
+    })
+    if (error) errorMessage = error.message
+    rows = (data ?? []) as (Post & { score?: number })[]
+  } else {
+    const { data, error } = await supabase.rpc('get_for_you_feed', {
+      p_limit: limit,
+      p_cursor_score: null,
+      p_cursor_created: null,
+      p_cursor_id: null,
+    })
+    if (error) errorMessage = error.message
+    rows = (data ?? []) as (Post & { score?: number })[]
+  }
+
+  if (errorMessage) {
+    console.error('تعذّر تحميل خلاصة الزائر:', errorMessage)
+    return { posts: [], nextCursor: null }
+  }
+
+  if (rows.length === 0) return { posts: [], nextCursor: null }
+
+  const hydrated = await hydrateReposts(rows, supabase)
+  const withState = await enrichPosts(supabase, hydrated, null)
+  const last = rows[rows.length - 1]
+  const nextCursor =
+    rows.length === limit && last
+      ? { score: last.score ?? null, createdAt: last.created_at, id: last.id }
+      : null
+
+  return { posts: withState, nextCursor }
+}
+
+const getCachedGuestFeed = unstable_cache(
+  fetchGuestFeedUncached,
+  ['home-guest-feed'],
+  { revalidate: GUEST_FEED_REVALIDATE_SECONDS },
+)
+
+/** خلاصة الزائر غير المسجّل: بيانات عامة فقط ومخزّنة مؤقتاً 45 ثانية */
+export async function fetchGuestFeed(mode: GuestFeedMode, limit = 15): Promise<FeedResult> {
+  return getCachedGuestFeed(mode, limit)
 }
 
 /** خلاصة «لك»: مرجّحة بالتفاعل مع اضمحلال زمني */

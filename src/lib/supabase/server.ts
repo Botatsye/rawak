@@ -44,6 +44,70 @@ export async function getCurrentUser() {
   return user
 }
 
+export interface SessionHeaderData {
+  user: {
+    id: string
+    username: string
+    fullName: string
+    avatarPath: string | null
+    role: UserRole
+    gender: Gender | null
+    usernameChangedAt: string | null
+    seenHints: string[]
+    isSuspended: boolean
+    suspendedUntil: string | null
+    suspendReason: string | null
+  } | null
+  notifications: number
+  messages: number
+}
+
+/**
+ * بيانات الترويسة في طلب واحد: عميل واحد، تحقّق واحد من الجلسة،
+ * ثم حساب المستخدم والعدّادات بالتوازي. الزائر بلا جلسة يعود فوراً.
+ */
+export async function getSessionHeaderData(): Promise<SessionHeaderData> {
+  if (missingEnvVars().length > 0) {
+    return { user: null, notifications: 0, messages: 0 }
+  }
+
+  const supabase = await createClient()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+
+  if (!user) return { user: null, notifications: 0, messages: 0 }
+
+  const [accountResult, notificationsResult, messagesResult] = await Promise.all([
+    supabase.rpc('get_my_account_state'),
+    supabase.rpc('get_unread_notification_count'),
+    supabase.rpc('get_unread_dm_count'),
+  ])
+
+  const profile = accountResult.data?.[0] ?? null
+  const until = profile?.suspended_until ?? null
+  const active = Boolean(profile?.is_suspended) && (!until || new Date(until).getTime() > Date.now())
+
+  return {
+    user: {
+      id: user.id,
+      username: profile?.username ?? '',
+      fullName: profile?.full_name ?? 'مستخدم رَواق',
+      avatarPath: profile?.avatar_path ?? null,
+      role: (profile?.role as UserRole | undefined) ?? 'user',
+      gender: (profile?.gender as Gender | null | undefined) ?? null,
+      usernameChangedAt: profile?.username_changed_at ?? null,
+      seenHints: Array.isArray(profile?.seen_hints) ? profile.seen_hints : [],
+      isSuspended: active,
+      suspendedUntil: until,
+      suspendReason: profile?.suspend_reason ?? null,
+    },
+    notifications:
+      typeof notificationsResult.data === 'number' ? notificationsResult.data : 0,
+    messages: typeof messagesResult.data === 'number' ? messagesResult.data : 0,
+  }
+}
+
 /** بيانات الجلسة المختصرة المستخدمة في الشريط الجانبي */
 export async function getSessionUser(): Promise<{
   id: string

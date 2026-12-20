@@ -1,6 +1,10 @@
+import type { SupabaseClient } from '@supabase/supabase-js'
+
 import { createClient } from '@/lib/supabase/server'
-import type { Post, PostWithAuthor, Profile } from '@/lib/database.types'
+import type { Database, Post, PostWithAuthor, Profile } from '@/lib/database.types'
 import { attachEngagementColumns, enrichPosts, isMissingSchemaError } from '@/lib/data/engagement'
+
+type DbClient = SupabaseClient<Database>
 
 export const POST_FIELDS =
   'id, author_id, parent_id, repost_of_id, body, media_paths, hashtags, has_media, hidden, hidden_at, hidden_reason, like_count, reply_count, repost_count, created_at, comments_disabled'
@@ -44,10 +48,10 @@ function unique<T>(items: T[]): T[] {
 /**
  * ضمّ بيانات أصحاب التدوينات في استعلام واحد لكل دفعة (تفادياً لـ N+1).
  */
-export async function attachAuthors(posts: Post[]): Promise<PostWithAuthor[]> {
+export async function attachAuthors(posts: Post[], providedClient?: DbClient): Promise<PostWithAuthor[]> {
   if (posts.length === 0) return []
 
-  const supabase = await createClient()
+  const supabase = providedClient ?? (await createClient())
   const rows = await attachEngagementColumns(supabase, posts)
   const authorIds = unique(rows.map((post) => post.author_id))
 
@@ -121,14 +125,14 @@ export async function attachViewerState(posts: PostWithAuthor[]): Promise<PostWi
 /**
  * توحيد إعادة النشر: نعرض التدوينة الأصلية مع سطر «أعاد النشر …».
  */
-export async function hydrateReposts(posts: Post[]): Promise<PostWithAuthor[]> {
+export async function hydrateReposts(posts: Post[], providedClient?: DbClient): Promise<PostWithAuthor[]> {
   const repostRows = posts.filter((post) => post.repost_of_id !== null)
-  if (repostRows.length === 0) return attachAuthors(posts)
+  if (repostRows.length === 0) return attachAuthors(posts, providedClient)
 
   const originalIds = unique(repostRows.map((post) => post.repost_of_id as string))
   const reposterIds = unique(repostRows.map((post) => post.author_id))
 
-  const supabase = await createClient()
+  const supabase = providedClient ?? (await createClient())
   const [originalsResult, reposterProfilesResult] = await Promise.all([
     supabase.from('posts').select(POST_FIELDS).in('id', originalIds),
     supabase.from('profiles').select(PROFILE_FIELDS).in('id', reposterIds),
@@ -168,7 +172,7 @@ export async function hydrateReposts(posts: Post[]): Promise<PostWithAuthor[]> {
     displayed.push({ ...original, repost_row_id: post.id })
   }
 
-  const withAuthors = await attachAuthors(displayed as Post[])
+  const withAuthors = await attachAuthors(displayed as Post[], supabase)
 
   return withAuthors.map((post) => {
     const rows = post.repost_row_id ? repostRowsByOriginal.get(post.id) : undefined
