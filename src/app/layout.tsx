@@ -10,6 +10,7 @@ import { FeatureHintsProvider } from '@/components/ui/FeatureHints'
 import { GenderOnboarding } from '@/components/ui/GenderOnboarding'
 import { ToastProvider } from '@/components/ui/Toast'
 import { SITE_URL } from '@/lib/site'
+import { SpeedInsights } from "@vercel/speed-insights/next";
 import { getSessionUser, getUnreadCounts } from '@/lib/supabase/server'
 
 import './globals.css'
@@ -164,6 +165,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           </ToastProvider>
         </div>
 <Analytics />
+<SpeedInsights />
       </body>
     </html>
   )
