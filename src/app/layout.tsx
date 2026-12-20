@@ -10,6 +10,7 @@ import { FeatureHintsProvider } from '@/components/ui/FeatureHints'
 import { GenderOnboarding } from '@/components/ui/GenderOnboarding'
 import { ToastProvider } from '@/components/ui/Toast'
 import { SITE_URL } from '@/lib/site'
+import Script from "next/script";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { getSessionHeaderData } from '@/lib/supabase/server'
 
@@ -166,6 +167,12 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         </div>
 <Analytics />
 <SpeedInsights />
+<Script
+  src="https://static.cloudflareinsights.com/beacon.min.js"
+  strategy="afterInteractive"
+  type="module"
+  data-cf-beacon='{"token": "5decb225356d457f99a5ad5700ce48cb"}'
+/>
       </body>
     </html>
   )
