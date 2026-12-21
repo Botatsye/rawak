@@ -23,9 +23,10 @@ export function GenderOnboarding() {
   const router = useRouter()
   const [selected, setSelected] = useState<Gender | null>(null)
   const [pending, setPending] = useState(false)
+  const [saved, setSaved] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  if (!user || user.gender !== null) return null
+  if (!user || user.gender !== null || saved) return null
 
   const save = async () => {
     if (!selected || pending) return
@@ -45,6 +46,9 @@ export function GenderOnboarding() {
         return
       }
       await supabase.auth.refreshSession()
+      // أغلق النافذة فوراً؛ تحديث الخادم يعيد قيمة gender الجديدة.
+      setSaved(true)
+      setPending(false)
       router.refresh()
     } catch {
       setError('تعذّر حفظ الاختيار؛ تحقّق من اتصالك ثم أعد المحاولة.')
