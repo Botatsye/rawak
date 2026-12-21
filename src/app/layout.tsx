@@ -168,10 +168,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 <Analytics />
 <SpeedInsights />
 <Script
-  src="https://static.cloudflareinsights.com/beacon.min.js"
+  src="https://cloud.umami.is/script.js"
+  data-website-id="42fffe8f-3e62-4cbb-88f1-1734919cbf4a"
   strategy="afterInteractive"
-  type="module"
-  data-cf-beacon='{"token": "5decb225356d457f99a5ad5700ce48cb"}'
 />
       </body>
     </html>
